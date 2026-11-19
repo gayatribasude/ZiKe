@@ -33,6 +33,40 @@ object Pinyin {
             .replace("'", "")
             .replace("’", "")
 
+    /** Vowel + tone digit for every marked character. */
+    private val MARKS: Map<Char, Pair<Char, Int>> = buildMap {
+        fun add(base: Char, vararg marked: Char) {
+            marked.forEachIndexed { i, ch -> put(ch, base to i + 1) }
+        }
+        add('a', 'ā', 'á', 'ǎ', 'à')
+        add('e', 'ē', 'é', 'ě', 'è')
+        add('i', 'ī', 'í', 'ǐ', 'ì')
+        add('o', 'ō', 'ó', 'ǒ', 'ò')
+        add('u', 'ū', 'ú', 'ǔ', 'ù')
+        add('ü', 'ǖ', 'ǘ', 'ǚ', 'ǜ')
+    }
+
+    /**
+     * `xuésheng` → `xue2 sheng5`? No — per syllable: `xué` → `xue2`.
+     * The digit is appended at the end because the marked vowel is not always
+     * final (`shēng` → `sheng1`, not `she1ng`).
+     */
+    fun numericSyllable(syllable: String): String {
+        var tone = 0
+        val plain = buildString {
+            for (ch in syllable) {
+                val marked = MARKS[ch]
+                if (marked != null) {
+                    tone = marked.second
+                    append(marked.first)
+                } else {
+                    append(ch)
+                }
+            }
+        }
+        return if (tone == 0) plain else "$plain$tone"
+    }
+
     /** Canonical space-joined form. */
     fun canon(input: String): String =
         input.replace("'", " ").replace("’", " ")
@@ -64,13 +98,26 @@ object Pinyin {
         return out.toList()
     }
 
-    /** Best-effort parse of pinyin as a human typed it: `ni3hao3`, `nǐ hǎo`. */
-    fun parseLoose(input: String): List<String> =
-        input.trim().lowercase()
+    /** Best-effort parse of pinyin as a human typed it: `ni3hao3`, `nǐhǎo`. */
+    fun parseLoose(input: String): List<String> {
+        val prepared = input.trim().lowercase()
             .replace(Regex("([0-5])(?!\\s|$)"), "$1 ")
-            .split(Regex("\\s+"))
-            .map(::normalizeSyllable)
+        return prepared.split(Regex("\\s+"))
             .filter { it.isNotEmpty() }
+            .flatMap(::parseToken)
+    }
+
+    private fun parseToken(token: String): List<String> {
+        val normalized = normalizeSyllable(token)
+        if (normalized.isEmpty()) return emptyList()
+
+        // Tone-marked and unspaced: 银行 yínháng → yin2 hang2.
+        if (normalized.any { it in MARKS }) {
+            val segments = Syllables.segment(normalized) ?: return listOf(numericSyllable(normalized))
+            return segments.map { numericSyllable(it) }
+        }
+        return listOf(normalized)
+    }
 
     /**
      * Levenshtein distance over syllables — used to recognize probable tone

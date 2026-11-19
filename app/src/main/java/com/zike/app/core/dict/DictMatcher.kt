@@ -30,8 +30,13 @@ object DictMatcher {
             ?.let { return DictMatch(it, exact = true) }
 
         val target = Pinyin.toneless(pinyinNum)
-        entries.firstOrNull { Pinyin.toneless(it.pinyinNum) == target }
-            ?.let { return DictMatch(it, exact = false) }
+        val compact = target.replace(" ", "")
+        entries.firstOrNull {
+            val entryToneless = Pinyin.toneless(it.pinyinNum)
+            // Compact comparison matters for pinyin typed without spaces:
+            // "xuesheng" must still resolve to 学生 (xue2 sheng5).
+            entryToneless == target || entryToneless.replace(" ", "") == compact
+        }?.let { return DictMatch(it, exact = false) }
 
         return null
     }

@@ -1,0 +1,196 @@
+package com.zike.app.core.ingest
+
+import com.zike.app.core.dict.DictMatch
+import com.zike.app.core.dict.DictMatcher
+import com.zike.app.core.dict.Dictionary
+import com.zike.app.core.dict.DictEntry
+import com.zike.app.core.pinyin.Pinyin
+import com.zike.app.core.pinyin.PinyinForms
+import com.zike.app.core.pinyin.PinyinGenerator
+
+/** Outcome ladder. `FIXED` is silent repair; `NEEDS_REVIEW` blocks a card. */
+enum class WordStatus { OK, FIXED, NEEDS_REVIEW, UNVERIFIED, REJECTED }
+
+enum class Issue {
+    /** Typed pinyin matched the word tonelessly — tones were corrected. */
+    TONE_DIFFERS,
+
+    /** Typed pinyin does not belong to this hanzi at all. */
+    PINYIN_MISMATCH,
+
+    /** Hanzi is not in CC-CEDICT (slang, names, typos, multi-word phrases). */
+    UNKNOWN_WORD,
+
+    /** Pinyin produced by the generator, not by a person or the dictionary. */
+    GENERATED_PINYIN,
+
+    /** Word has several readings and none was supplied. */
+    MULTIPLE_READINGS,
+
+    /** No gloss available from notes or dictionary. */
+    MISSING_GLOSS,
+}
+
+data class ValidatedWord(
+    val hanzi: String,
+    val forms: PinyinForms,
+    val gloss: String?,
+    val status: WordStatus,
+    val issues: List<Issue>,
+    /** Dictionary row that was matched, if any. */
+    val entry: DictEntry?,
+    /** Other readings, for the review UI to offer. */
+    val alternatives: List<String> = emptyList(),
+    val candidate: RawCandidate? = null,
+)
+
+/**
+ * Turns untrusted note rows into something safe to schedule.
+ *
+ * Order matters: existence first, pinyin second, gloss last. Learning a card
+ * with the wrong reading is worse than learning one word fewer this week.
+ */
+class Validator(private val dictionary: Dictionary) {
+
+    fun validate(candidate: RawCandidate): ValidatedWord {
+        val hanzi = candidate.hanzi.trim()
+        if (hanzi.isEmpty()) {
+            return rejected(candidate, "empty word")
+        }
+
+        val entries = dictionary.lookup(hanzi)
+        val typed = candidate.pinyinRaw?.let { Pinyin.canon(Pinyin.parseLoose(it).joinToString(" ")) }
+
+        return when {
+            typed.isNullOrEmpty() -> validateWithoutPinyin(candidate, hanzi, entries)
+            else -> validateWithPinyin(candidate, hanzi, entries, typed)
+        }
+    }
+
+    private fun validateWithPinyin(
+        candidate: RawCandidate,
+        hanzi: String,
+        entries: List<DictEntry>,
+        typed: String,
+    ): ValidatedWord {
+        if (entries.isNotEmpty()) {
+            val match = DictMatcher.match(hanzi, typed, entries)
+            if (match != null) {
+                val forms = dictionaryForms(hanzi, match.entry)
+                val gloss = candidate.glossRaw ?: DictMatcher.primaryGloss(match.entry.glosses)
+                return if (match.exact) {
+                    ValidatedWord(
+                        hanzi, forms, gloss, WordStatus.OK, emptyList(), match.entry, candidate = candidate,
+                    )
+                } else {
+                    ValidatedWord(
+                        hanzi, forms, gloss, WordStatus.FIXED, listOf(Issue.TONE_DIFFERS), match.entry,
+                        candidate = candidate,
+                    )
+                }
+            }
+
+            // Word exists, but the typed reading is for something else (or a typo).
+            val suggestion = entries.first()
+            return ValidatedWord(
+                hanzi = hanzi,
+                forms = dictionaryForms(hanzi, suggestion),
+                gloss = candidate.glossRaw ?: DictMatcher.primaryGloss(suggestion.glosses),
+                status = WordStatus.NEEDS_REVIEW,
+                issues = listOf(Issue.PINYIN_MISMATCH),
+                entry = suggestion,
+                alternatives = DictMatcher.readings(entries),
+                candidate = candidate,
+            )
+        }
+
+        // Hanzi unknown, but the teacher supplied a reading: keep it, mark it.
+        return ValidatedWord(
+            hanzi = hanzi,
+            forms = formsOf(hanzi, typed),
+            gloss = candidate.glossRaw,
+            status = WordStatus.UNVERIFIED,
+            issues = listOfNotNull(
+                Issue.UNKNOWN_WORD,
+                Issue.MISSING_GLOSS.takeIf { candidate.glossRaw.isNullOrBlank() },
+            ),
+            entry = null,
+            candidate = candidate,
+        )
+    }
+
+    private fun validateWithoutPinyin(
+        candidate: RawCandidate,
+        hanzi: String,
+        entries: List<DictEntry>,
+    ): ValidatedWord {
+        val gloss = candidate.glossRaw
+
+        if (entries.isEmpty()) {
+            val generated = PinyinGenerator.forms(hanzi)
+            return ValidatedWord(
+                hanzi = hanzi,
+                forms = generated.forms,
+                gloss = gloss,
+                status = WordStatus.UNVERIFIED,
+                issues = listOfNotNull(
+                    Issue.UNKNOWN_WORD,
+                    Issue.GENERATED_PINYIN,
+                    Issue.MISSING_GLOSS.takeIf { gloss.isNullOrBlank() },
+                ),
+                entry = null,
+                candidate = candidate,
+            )
+        }
+
+        if (entries.size > 1) {
+            // 行 has xing2/hang2/hang4 — picking one silently would be a coin flip.
+            val first = entries.first()
+            return ValidatedWord(
+                hanzi = hanzi,
+                forms = dictionaryForms(hanzi, first),
+                gloss = gloss ?: DictMatcher.primaryGloss(first.glosses),
+                status = WordStatus.NEEDS_REVIEW,
+                issues = listOf(Issue.MULTIPLE_READINGS),
+                entry = first,
+                alternatives = DictMatcher.readings(entries),
+                candidate = candidate,
+            )
+        }
+
+        val only = entries.single()
+        return ValidatedWord(
+            hanzi = hanzi,
+            forms = dictionaryForms(hanzi, only),
+            gloss = gloss ?: DictMatcher.primaryGloss(only.glosses),
+            status = WordStatus.OK,
+            issues = listOfNotNull(Issue.MISSING_GLOSS.takeIf { gloss.isNullOrBlank() && only.glosses.isBlank() }),
+            entry = only,
+            candidate = candidate,
+        )
+    }
+
+    private fun rejected(candidate: RawCandidate, why: String): ValidatedWord =
+        ValidatedWord(
+            hanzi = candidate.hanzi,
+            forms = PinyinForms("", "", ""),
+            gloss = candidate.glossRaw,
+            status = WordStatus.REJECTED,
+            issues = emptyList(),
+            entry = null,
+            candidate = candidate,
+        )
+
+    /** Prefer the dictionary's reading; render marks consistently. */
+    private fun dictionaryForms(hanzi: String, entry: DictEntry): PinyinForms =
+        formsOf(hanzi, entry.pinyinNum)
+
+    private fun formsOf(hanzi: String, num: String): PinyinForms {
+        val canonical = Pinyin.canon(num)
+        return PinyinForms(
+            display = Pinyin.marksFromNumbers(canonical),
+            plain = canonical.replace(Regex("[0-5]"), "").replace(" ", ""),
+            num = canonical,
+        )
+    }
+}

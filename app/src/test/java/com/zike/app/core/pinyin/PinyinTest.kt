@@ -49,7 +49,7 @@ class PinyinTest {
     fun `parses pinyin without spaces`() {
         assertEquals(listOf("ni3", "hao3"), Pinyin.parseLoose("ni3hao3"))
         assertEquals(listOf("xue2", "sheng1"), Pinyin.parseLoose("xue2 sheng1"))
-        assertEquals(listOf("nǐ", "hǎo"), Pinyin.parseLoose("nǐ hǎo"))
+        assertEquals(listOf("ni3", "hao3"), Pinyin.parseLoose("nǐ hǎo"))
         assertTrue(Pinyin.parseLoose("   ").isEmpty())
     }
 
@@ -59,6 +59,22 @@ class PinyinTest {
         assertEquals(1, Pinyin.syllableDistance("xue2 sheng1", "xue2 sheng4"))
         assertEquals(2, Pinyin.syllableDistance("xue2 sheng1", "lao3 shi1"))
         assertEquals(1, Pinyin.syllableDistance("xue2 sheng1", "xue2 sheng1 men5"))
+    }
+
+    @Test
+    fun `parses unspaced tone-marked pinyin`() {
+        assertEquals(listOf("yin2", "hang2"), Pinyin.parseLoose("yínháng"))
+        assertEquals(listOf("xue2", "sheng1"), Pinyin.parseLoose("xuéshēng"))
+        assertEquals(listOf("zhong1", "wen2"), Pinyin.parseLoose("zhōngwén"))
+        assertEquals(listOf("lü4", "se4"), Pinyin.parseLoose("lǜsè"))
+    }
+
+    @Test
+    fun `converts tone marks to tone numbers`() {
+        assertEquals("xue2", Pinyin.numericSyllable("xué"))
+        assertEquals("sheng1", Pinyin.numericSyllable("shēng"))
+        assertEquals("lü4", Pinyin.numericSyllable("lǜ"))
+        assertEquals("hao3", Pinyin.numericSyllable("hǎo"))
     }
 
     @Test
