@@ -8,8 +8,8 @@ import com.zike.app.core.pinyin.Pinyin
 import com.zike.app.core.pinyin.PinyinForms
 import com.zike.app.core.pinyin.PinyinGenerator
 
-/** Outcome ladder. `FIXED` is silent repair; `NEEDS_REVIEW` blocks a card. */
-enum class WordStatus { OK, FIXED, NEEDS_REVIEW, UNVERIFIED, REJECTED }
+/** Outcome ladder, ordered by severity — `worseOf` relies on the ordinal. */
+enum class WordStatus { OK, FIXED, UNVERIFIED, NEEDS_REVIEW, REJECTED }
 
 enum class Issue {
     /** Typed pinyin matched the word tonelessly — tones were corrected. */
@@ -42,6 +42,8 @@ data class ValidatedWord(
     /** Other readings, for the review UI to offer. */
     val alternatives: List<String> = emptyList(),
     val candidate: RawCandidate? = null,
+    /** Every source line this word came from — repeats are evidence. */
+    val lines: List<Int> = emptyList(),
 )
 
 /**
@@ -61,10 +63,11 @@ class Validator(private val dictionary: Dictionary) {
         val entries = dictionary.lookup(hanzi)
         val typed = candidate.pinyinRaw?.let { Pinyin.canon(Pinyin.parseLoose(it).joinToString(" ")) }
 
-        return when {
+        val word = when {
             typed.isNullOrEmpty() -> validateWithoutPinyin(candidate, hanzi, entries)
             else -> validateWithPinyin(candidate, hanzi, entries, typed)
         }
+        return word.copy(lines = listOf(candidate.lineNumber))
     }
 
     private fun validateWithPinyin(
