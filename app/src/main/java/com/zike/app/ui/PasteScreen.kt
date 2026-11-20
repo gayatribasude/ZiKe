@@ -44,8 +44,8 @@ fun PasteScreen(
     ) {
         Text("Paste notes", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            "Markdown tables, tab-separated rows, or one word per line. " +
-                "Pinyin is optional — the dictionary supplies it.",
+            "Markdown tables, tab-separated rows, hanzi lines, or `pinyin - meaning` " +
+                "(juede - to think). Pinyin is optional when hanzi is present.",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -64,7 +64,7 @@ fun PasteScreen(
             OutlinedButton(onClick = { onPreview(text) }) { Text("Preview") }
             Button(
                 onClick = { onImport(text) },
-                enabled = state.preview != null,
+                enabled = text.isNotBlank(),
             ) { Text("Import") }
             OutlinedButton(onClick = onBack) { Text("Back") }
         }
@@ -77,6 +77,31 @@ fun PasteScreen(
                     color = MaterialTheme.colorScheme.error,
                     fontSize = 13.sp,
                 )
+            }
+        }
+
+        state.lastImport?.let { result ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        if (result.alreadyImported) {
+                            "Already imported — nothing changed."
+                        } else {
+                            "Imported ${result.insertedWords} new · " +
+                                "${result.updatedWords} known · " +
+                                "${result.cardsCreated} cards created"
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    if (result.skipped > 0) {
+                        Text(
+                            "${result.skipped} rows need review and were not added.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
 
@@ -109,12 +134,21 @@ private fun WordRow(word: ValidatedWord) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(word.hanzi, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                Text(
-                    word.forms.display,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (word.hanzi.isBlank()) {
+                    Text(word.forms.display, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "pinyin only",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(word.hanzi, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        word.forms.display,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(word.gloss ?: "—", fontSize = 13.sp)

@@ -8,7 +8,7 @@ reference only. Where the two disagree, this file and the shipped code win.
 
 1. Paste lecture notes (markdown table, TSV, bullets).
 2. Validate every row against CC-CEDICT + pinyin4j.
-3. Commit words/lessons/occurrences, creating `read` and `listen` cards.
+3. Commit words/lessons/occurrences, creating `read`, `listen` and `produce` cards.
 4. Review with FSRS-4.5. Retirement moves cards to a browsable shelf.
 
 ## Invariants
@@ -18,6 +18,9 @@ reference only. Where the two disagree, this file and the shipped code win.
 - **Bulk limits throw typed errors.** Nothing is silently truncated.
 - **`needs_review` rows are questions, not words.** They are not persisted.
 - **Word identity is `(hanzi, pinyin_num)`.** Repeats merge into evidence.
+- **Notes may be pinyin-only.** `juede - to think` has no characters, so it
+  gets no `read`/`listen` card; the meaning → pinyin `produce` card is still
+  real. It is stored with `hanzi = ''` and marked `unverified`.
 - **Scheduling state lives in `cards`.** `reviews` is an audit log.
 - **Tests use the real schema and the real 125k dictionary**, not mocks.
 

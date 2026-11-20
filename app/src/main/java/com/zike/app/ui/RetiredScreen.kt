@@ -61,12 +61,24 @@ fun RetiredScreen(
                         ) {
                             Column {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(card.hanzi, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                     Text(
-                                        card.pinyin,
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        card.hanzi.ifBlank { card.pinyin },
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Medium,
                                     )
+                                    if (card.hanzi.isNotBlank()) {
+                                        Text(
+                                            card.pinyin,
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    } else {
+                                        Text(
+                                            "pinyin only",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                                 Text(card.gloss ?: "—", fontSize = 13.sp)
                             }

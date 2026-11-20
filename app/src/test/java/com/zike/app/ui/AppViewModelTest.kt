@@ -88,6 +88,30 @@ class AppViewModelTest {
     }
 
     @Test
+    fun `pinyin-only notes import as produce cards with no read or listen cards`() {
+        val notes = """
+            Day1
+            1. juede - to think
+            2. yi xia (isha) - a little
+            3. shang ke - taking a class
+            4. yinwein - because
+        """.trimIndent()
+
+        vm.importNow(notes, title = "Day1")
+
+        val state = vm.state.value
+        assertEquals(4, state.wordCount)
+        assertEquals(4, state.dueCount)
+        assertNull(state.error)
+
+        val bySkill = Db.get(app).rawQuery(
+            "SELECT skill, COUNT(*) FROM cards GROUP BY skill",
+            null,
+        ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
+        assertEquals(mapOf("produce" to 4), bySkill)
+    }
+
+    @Test
     fun `startup backfills cards for words imported by an older version`() {
         vm.preview(lecture)
         vm.importNow(lecture, title = "第三课")

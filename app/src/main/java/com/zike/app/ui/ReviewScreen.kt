@@ -154,9 +154,20 @@ fun ReviewScreen(
                 textAlign = TextAlign.Center,
             )
         } else {
-            Text(card.hanzi, fontSize = 56.sp, fontWeight = FontWeight.Medium)
-            TextButton(onClick = onSpeak) {
-                Text(if (listening) "Play again" else "Play audio")
+            if (card.hanzi.isNotBlank()) {
+                Text(card.hanzi, fontSize = 56.sp, fontWeight = FontWeight.Medium)
+                TextButton(onClick = onSpeak) {
+                    Text(if (listening) "Play again" else "Play audio")
+                }
+            } else {
+                // Pinyin-only notes have nothing to show or speak; the answer
+                // below is the reading itself.
+                Text(
+                    "pinyin only",
+                    fontSize = 11.sp,
+                    letterSpacing = 2.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         Spacer(Modifier.height(18.dp))

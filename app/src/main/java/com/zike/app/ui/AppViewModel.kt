@@ -125,7 +125,7 @@ class AppViewModel @JvmOverloads constructor(
                 _state.update { it.copy(retired = list) }
             }
             Screen.REVIEW -> startReview()
-            Screen.PASTE -> Unit
+            Screen.PASTE -> _state.update { it.copy(lastImport = null, preview = null) }
         }
     }
 
@@ -137,7 +137,12 @@ class AppViewModel @JvmOverloads constructor(
         viewModelScope.launch(io) {
             try {
                 val preview = pipeline.preview(text)
-                _state.update { it.copy(preview = preview, error = null) }
+                _state.update {
+                    it.copy(
+                        preview = preview,
+                        error = if (preview.totalCandidates == 0) emptyPasteMessage() else null,
+                    )
+                }
             } catch (e: IngestException) {
                 _state.update { it.copy(preview = null, error = e.message) }
             }
@@ -147,7 +152,9 @@ class AppViewModel @JvmOverloads constructor(
     fun importNow(text: String, title: String? = null) {
         viewModelScope.launch(io) {
             try {
-                val preview = _state.value.preview ?: pipeline.preview(text)
+                // Always preview the text being imported. A cached preview may
+                // belong to an older version of the box after an edit.
+                val preview = pipeline.preview(text)
                 val result = ingestRepo.commit(text, preview, title)
                 val created = if (result.wordIds.isEmpty()) {
                     0
@@ -160,7 +167,11 @@ class AppViewModel @JvmOverloads constructor(
                         preview = null,
                         lastImport = result.copy(cardsCreated = created),
                         error = if (created == 0 && !result.alreadyImported) {
-                            "No card was created — every row needed review or was already known."
+                            if (preview.totalCandidates == 0) {
+                                emptyPasteMessage()
+                            } else {
+                                "No card was created — every row needed review or was already known."
+                            }
                         } else {
                             null
                         },
@@ -171,6 +182,10 @@ class AppViewModel @JvmOverloads constructor(
             }
         }
     }
+
+    private fun emptyPasteMessage(): String =
+        "No vocabulary rows found. Each line needs either hanzi " +
+            "(觉得 juede to think) or `pinyin - meaning` (juede - to think)."
 
     fun dismissError() = _state.update { it.copy(error = null) }
 

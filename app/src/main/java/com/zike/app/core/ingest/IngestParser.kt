@@ -1,5 +1,6 @@
 package com.zike.app.core.ingest
 
+import com.zike.app.core.pinyin.Pinyin
 import com.zike.app.core.pinyin.Syllables
 
 /**
@@ -64,6 +65,17 @@ object IngestParser {
                 if (line.isBlank()) return@forEachIndexed
 
                 val table = isTableRow(line)
+                if (!table && '\t' !in line) {
+                    // A class note is often `juede - to think`: pinyin first,
+                    // no hanzi. Keep it as a pinyin-only candidate instead of
+                    // dropping the whole line.
+                    val pinyinOnly = pinyinOnlyLine(line, index + 1)
+                    if (pinyinOnly != null) {
+                        out += pinyinOnly
+                        return@forEachIndexed
+                    }
+                }
+
                 val cells = when {
                     table -> tableCells(line)
                     '\t' in line -> line.split('\t').map { it.trim() }.filter { it.isNotEmpty() }
@@ -119,6 +131,69 @@ object IngestParser {
             if (pinyin.isNotEmpty()) add(pinyin.joinToString(" "))
             if (gloss.isNotEmpty()) add(gloss)
         }
+    }
+
+    /**
+     * `1. juede - to think` → a pinyin-only candidate with no hanzi.
+     * Rejects prose (`location + zai + verb + de`) by requiring the head to
+     * decompose into Mandarin syllables, allowing one typo (`yinwein`).
+     */
+    private fun pinyinOnlyLine(rawLine: String, lineNumber: Int): RawCandidate? {
+        val line = rawLine.replace(BULLET, "").trim()
+        if (line.isEmpty() || HANZI.containsMatchIn(line)) return null
+
+        val parts = line.split(Regex("\\s*[-–—]\\s+"), limit = 2)
+        if (parts.size != 2) return null
+
+        val gloss = parts[1].trim()
+        if (gloss.isEmpty()) return null
+        val head = pinyinHead(parts[0]) ?: return null
+
+        return RawCandidate(
+            hanzi = "",
+            pinyinRaw = head,
+            glossRaw = gloss,
+            lineNumber = lineNumber,
+            shape = RawCandidate.Shape.LINE,
+        )
+    }
+
+    /** Returns canonical pinyin with syllable spaces, or null if this is not pinyin. */
+    private fun pinyinHead(raw: String): String? {
+        val cleaned = raw
+            .replace(Regex("\\([^)]*\\)"), " ") // `yi xia (isha)` → `yi xia`
+            .replace(Regex("[^A-Za-züÜ\\s'’]"), " ") // Hindi, punctuation, `+`
+            .trim()
+            .lowercase()
+
+        val compact = cleaned.replace(Regex("[\\s'’]"), "")
+        if (compact.length < 2 || compact.length > 40) return null
+
+        val direct = Syllables.segment(compact)
+        if (direct != null) return Pinyin.canon(direct.joinToString(" "))
+
+        // `yinwein` is a valid run but greedy segmentation dead-ends; a single
+        // deleted letter gives `yin|wei`.
+        val fixed = oneTypoFix(compact)?.let(Syllables::segment)
+        if (fixed != null) return Pinyin.canon(fixed.joinToString(" "))
+
+        // Valid under DP but not greedly splittable: keep it rather than guess.
+        return if (Syllables.isRun(compact)) Pinyin.canon(compact) else null
+    }
+
+    /**
+     * `yinwein` → `yinwei`: drop one letter and keep the first deletion that
+     * still reads as syllables. Deletions are tried from the end because a
+     * stray trailing letter is the usual typo, while letters at the start
+     * change the whole word.
+     */
+    private fun oneTypoFix(compact: String): String? {
+        if (compact.length < 3) return null
+        for (i in compact.indices.reversed()) {
+            val candidate = compact.removeRange(i, i + 1)
+            if (Syllables.segment(candidate) != null) return candidate
+        }
+        return null
     }
 
     private fun carriesTone(token: String): Boolean {

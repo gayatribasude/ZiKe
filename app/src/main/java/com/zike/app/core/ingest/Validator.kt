@@ -29,6 +29,9 @@ enum class Issue {
 
     /** No gloss available from notes or dictionary. */
     MISSING_GLOSS,
+
+    /** Pinyin-only note: no hanzi, so only produce (meaning → pinyin) cards. */
+    NO_HANZI,
 }
 
 data class ValidatedWord(
@@ -68,6 +71,32 @@ class Validator(private val dictionary: Dictionary) {
             else -> validateWithPinyin(candidate, hanzi, entries, typed)
         }
         return word.copy(lines = listOf(candidate.lineNumber))
+    }
+
+    /**
+     * A spoken-class list like `juede - to think` has no characters to read or
+     * write, but meaning → pinyin is still a real card. It is stored with an
+     * empty hanzi and marked unverified; card creation only gives it a produce
+     * card.
+     */
+    fun validatePinyinOnly(candidate: RawCandidate): ValidatedWord {
+        val canonical = Pinyin.canon(candidate.pinyinRaw.orEmpty())
+        return ValidatedWord(
+            hanzi = "",
+            forms = PinyinForms(
+                display = canonical,
+                plain = canonical.replace(" ", ""),
+                num = canonical,
+            ),
+            gloss = candidate.glossRaw,
+            status = WordStatus.UNVERIFIED,
+            issues = listOfNotNull(
+                Issue.NO_HANZI,
+                Issue.MISSING_GLOSS.takeIf { candidate.glossRaw.isNullOrBlank() },
+            ),
+            entry = null,
+            candidate = candidate,
+        ).copy(lines = listOf(candidate.lineNumber))
     }
 
     private fun validateWithPinyin(

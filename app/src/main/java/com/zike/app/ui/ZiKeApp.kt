@@ -1,8 +1,11 @@
 package com.zike.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,7 +20,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun ZiKeApp(state: UiState, vm: AppViewModel) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxSize()) {
+        // Edge-to-edge is on, so content must stay clear of the status bar,
+        // navigation bar and keyboard. The Surface still paints underneath.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
             when (state.screen) {
                 Screen.HOME -> HomeScreen(
                     state = state,

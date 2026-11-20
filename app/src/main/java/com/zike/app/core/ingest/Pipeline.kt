@@ -73,7 +73,13 @@ class Pipeline(
             )
         }
 
-        val validated = raw.map(validator::validate)
+        val validated = raw.map { candidate ->
+            if (candidate.hanzi.isEmpty()) {
+                validator.validatePinyinOnly(candidate)
+            } else {
+                validator.validate(candidate)
+            }
+        }
         val merged = merge(validated)
 
         val newWords = merged.count { it.entry == null && it.status != WordStatus.REJECTED }

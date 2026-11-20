@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import com.zike.app.core.ingest.CommitResult
 import com.zike.app.core.ingest.IngestPreview
 import com.zike.app.core.ingest.Issue
 import com.zike.app.core.ingest.Limits
@@ -59,11 +60,14 @@ class PasteScreenTest {
     )
 
     @Test
-    fun `import is disabled until a preview exists`() {
+    fun `import is enabled as soon as there is text`() {
         compose.setContent {
             ZiKeTheme { PasteScreen(UiState(), onPreview = {}, onImport = {}, onBack = {}) }
         }
         compose.onNodeWithText("Import").assertIsNotEnabled()
+
+        compose.onNode(hasSetTextAction()).performTextInput("juede - to think")
+        compose.onNodeWithText("Import").assertIsEnabled()
         compose.onNodeWithText("Preview").assertIsEnabled()
     }
 
@@ -97,7 +101,35 @@ class PasteScreenTest {
         // The status line sits under the word and can be clipped at the fold.
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("unverified"))
         compose.onNodeWithText("unverified").assertExists()
+
+        // Import does not wait for a separate preview step.
+        compose.onNode(hasSetTextAction()).performTextInput("juede - to think")
         compose.onNodeWithText("Import").assertIsEnabled()
+    }
+
+    @Test
+    fun `import feedback appears in place so the screen never looks idle`() {
+        val result = CommitResult(
+            sourceId = 1,
+            lessonId = 1,
+            insertedWords = 13,
+            updatedWords = 0,
+            occurrences = 13,
+            skipped = 0,
+            cardsCreated = 13,
+        )
+        compose.setContent {
+            ZiKeTheme {
+                PasteScreen(
+                    UiState(lastImport = result),
+                    onPreview = {},
+                    onImport = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Imported 13 new · 0 known · 13 cards created").assertIsDisplayed()
     }
 
     @Test

@@ -9,6 +9,8 @@ Legend: `[x]` done · `[ ]` next · `[~]` in progress
 - [x] T3.3 Home / Paste / Review / Retired screens
 - [x] T3.4 Sibling spacing (max 2 deferrals) applied to the due queue
 - [x] T3.5 `read` + `listen` cards created on import
+- [x] T3.6 Pinyin-only notes (`juede - to think`) import as `produce`-only words;
+      Import works without a separate preview tap
 
 ## M4 — Audio
 

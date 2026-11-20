@@ -59,6 +59,12 @@ class ProduceCheckTest {
     }
 
     @Test
+    fun `a pinyin-only card has no tones to get wrong`() {
+        assertEquals(ProduceVerdict.CORRECT, ProduceCheck.check("jue de", "", "jue de"))
+        assertEquals(ProduceVerdict.CORRECT, ProduceCheck.check("jue2de5", "", "jue de"))
+    }
+
+    @Test
     fun `empty input is called out rather than marked wrong`() {
         assertEquals(ProduceVerdict.EMPTY, ProduceCheck.check("   ", "银行", bank))
     }

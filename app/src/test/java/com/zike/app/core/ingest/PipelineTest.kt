@@ -84,6 +84,23 @@ class PipelineTest {
     }
 
     @Test
+    fun `pinyin-only notes are kept as unverified, meaning-to-pinyin cards`() {
+        val text = """
+            | 1. juede - to think
+            | 2. shang ke - taking a class
+            | 3. yinwein - because
+        """.trimIndent()
+
+        val preview = Pipeline(MemoryDictionary(emptyList())).preview(text)
+
+        assertEquals(3, preview.items.size)
+        assertTrue(preview.items.all { it.hanzi.isEmpty() })
+        assertTrue(preview.items.all { it.status == WordStatus.UNVERIFIED })
+        assertTrue(preview.items.all { Issue.NO_HANZI in it.issues })
+        assertEquals(listOf("jue de", "shang ke", "yin wei"), preview.items.map { it.forms.display })
+    }
+
+    @Test
     fun `counts statuses for the review screen`() {
         val text = """
             | 银行 | yínháng | bank |

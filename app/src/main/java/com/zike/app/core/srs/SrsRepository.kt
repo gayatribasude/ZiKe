@@ -41,9 +41,14 @@ class SrsRepository(private val db: SQLiteDatabase) {
             ""
         }
 
+        // Pinyin-only notes have no characters to show or speak. They can still
+        // be produced from their meaning, so only produce cards are allowed.
+        val hanziFilter = if (skill == "produce") "" else "AND w.hanzi <> '' "
+
         val wordIds = db.rawQuery(
             "SELECT w.id FROM words w " +
                 "WHERE NOT EXISTS (SELECT 1 FROM cards c WHERE c.word_id = w.id AND c.skill = ?) " +
+                hanziFilter +
                 filter,
             args.toTypedArray(),
         ).use { c ->

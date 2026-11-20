@@ -54,8 +54,10 @@ object ProduceCheck {
      * that is present must be right.
      */
     private fun tonesMatch(raw: String, typedNum: String, expectedNum: String): Boolean {
-        // Untoned input is a valid answer; there is nothing to compare.
+        // Untoned input is a valid answer; there is nothing to compare. The
+        // same applies when the card itself is pinyin-only and has no tones.
         if (raw.none { it.isDigit() || Pinyin.markedTone(it) != null }) return true
+        if (expectedNum.none { it.isDigit() }) return true
 
         val typed = Pinyin.canon(typedNum).split(" ").filter { it.isNotEmpty() }
         val expected = Pinyin.canon(expectedNum).split(" ").filter { it.isNotEmpty() }

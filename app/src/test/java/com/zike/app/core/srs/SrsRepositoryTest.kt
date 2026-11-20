@@ -61,6 +61,25 @@ class SrsRepositoryTest {
     }
 
     @Test
+    fun `pinyin-only words get produce cards but not reading cards`() {
+        helper.writableDatabase.insertOrThrow("words", null, ContentValues().apply {
+            put("hanzi", "")
+            put("pinyin", "jue de")
+            put("pinyin_plain", "juede")
+            put("pinyin_num", "jue de")
+            put("gloss", "to think")
+        })
+
+        assertEquals(2, repo.createCards("read", now = now)) // hanzi words only
+        assertEquals(3, repo.createCards("produce", now = now)) // all words
+
+        val produce = repo.due(now).filter { it.skill == "produce" }
+        val thinking = produce.first { it.gloss == "to think" }
+        assertTrue(thinking.hanzi.isEmpty())
+        assertEquals("jue de", thinking.pinyin)
+    }
+
+    @Test
     fun `different skills are different cards`() {
         repo.createCards("read", now = now)
         repo.createCards("listen", now = now)

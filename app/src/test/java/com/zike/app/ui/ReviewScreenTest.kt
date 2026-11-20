@@ -213,6 +213,26 @@ class ReviewScreenTest {
     }
 
     @Test
+    fun `pinyin-only produce card shows its reading and skips audio`() {
+        show(
+            card = card.copy(
+                skill = "produce",
+                hanzi = "",
+                pinyin = "yin hang",
+                pinyinPlain = "yinhang",
+                pinyinNum = "yin hang",
+            ),
+            revealed = true,
+            verdict = ProduceVerdict.CORRECT,
+        )
+
+        compose.onNodeWithText("pinyin only").assertIsDisplayed()
+        compose.onNodeWithText("yin hang").assertIsDisplayed()
+        compose.onNodeWithText("Play again").assertDoesNotExist()
+        compose.onNodeWithText("Play audio").assertDoesNotExist()
+    }
+
+    @Test
     fun `empty queue says so instead of showing a ghost card`() {
         compose.setContent {
             ZiKeTheme {
