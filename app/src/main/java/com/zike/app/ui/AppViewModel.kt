@@ -88,6 +88,7 @@ class AppViewModel @JvmOverloads constructor(
     init {
         viewModelScope.launch(io) {
             ensureDictionary()
+            ensureCards()
             refresh()
             _state.update { it.copy(ready = true) }
         }
@@ -97,6 +98,15 @@ class AppViewModel @JvmOverloads constructor(
     private fun ensureDictionary() {
         if (!dictStore.isEmpty()) return
         dictStore.importBundled(getApplication<Application>().assets)
+    }
+
+    /**
+     * Backfill cards for words imported by an older version. `createCards` is
+     * idempotent and only inserts missing (word, skill) pairs, so this is safe
+     * on every start and makes new skills reach existing vocabulary.
+     */
+    private fun ensureCards() {
+        IMPORT_SKILLS.forEach { srsRepo.createCards(it) }
     }
 
     private fun refresh() {

@@ -88,6 +88,19 @@ class AppViewModelTest {
     }
 
     @Test
+    fun `startup backfills cards for words imported by an older version`() {
+        vm.preview(lecture)
+        vm.importNow(lecture, title = "第三课")
+
+        // Simulate the previous release: words exist, cards are gone.
+        Db.get(app).delete("cards", null, null)
+        Db.close()
+
+        val reopened = AppViewModel(app, io = dispatcher, audio = speech)
+        assertEquals(9, reopened.state.value.dueCount)
+    }
+
+    @Test
     fun `same paste twice does not duplicate cards`() {
         vm.preview(lecture)
         vm.importNow(lecture, title = "第三课")
