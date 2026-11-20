@@ -38,6 +38,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     state = state,
                     onReveal = vm::reveal,
                     onSpeak = vm::speakCurrent,
+                    onCheckProduce = vm::checkProduce,
                     onRate = vm::rate,
                     onRetire = vm::retireCurrent,
                     onBack = { vm.go(Screen.HOME) },

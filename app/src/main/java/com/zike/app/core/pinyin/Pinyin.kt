@@ -160,6 +160,9 @@ object Pinyin {
         }
     }
 
+    /** Tone carried by a marked vowel (1–4), or null for an unmarked character. */
+    fun markedTone(ch: Char): Int? = MARKS[ch]?.second
+
     /** `xue2 sheng1` → `xuésheng` (best effort, per syllable). */
     fun marksFromNumbers(num: String): String =
         canon(num).split(" ").filter { it.isNotEmpty() }

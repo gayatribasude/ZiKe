@@ -47,7 +47,8 @@ GC, two workers, in-process Kotlin. Measured peak ≈ 771 MB.
 - M2 ingestion (parse, validate, limits, dedupe) — done
 - M3 review loop (FSRS, retirement, screens) — done
 - M3 audio (`listen` cards, Android TTS cache) — done
-- Next: `produce` pinyin input, handwriting canvas, speech recording
+- M5 `produce` (English prompt → typed pinyin → hanzi) — done
+- Next: handwriting canvas, speech recording
 
 ## Audio
 
@@ -56,3 +57,12 @@ GC, two workers, in-process Kotlin. Measured peak ≈ 771 MB.
 - Cache is safe to delete; no database rows depend on it.
 - If the device has no Chinese voice, the card says so instead of pretending.
 - `listen` hides the hanzi until reveal. `read` shows it with a play button.
+
+## Produce
+
+- Prompt is the English gloss; hanzi and pinyin stay hidden.
+- Accepts `xuesheng`, `xue sheng`, `xuésheng`, `xue2sheng5`, or `学生`.
+- Syllables are required; tones are checked only when supplied. Omitting a
+  neutral tone is not an error, a supplied wrong tone is.
+- A check reveals the answer and says `Correct`, `Right syllables — check the
+  tones`, or `Not quite`. FSRS rating stays manual: a lucky guess is not Easy.

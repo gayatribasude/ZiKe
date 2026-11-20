@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zike.app.core.audio.Speech
 import com.zike.app.core.db.Db
+import com.zike.app.core.produce.ProduceVerdict
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -80,8 +81,8 @@ class AppViewModelTest {
 
         val state = vm.state.value
         assertEquals(3, state.wordCount)
-        // One read card and one listen card per word.
-        assertEquals(6, state.dueCount)
+        // read + listen + produce for every word.
+        assertEquals(9, state.dueCount)
         assertNull(state.error)
         assertNotNull(state.lastImport)
     }
@@ -116,11 +117,11 @@ class AppViewModelTest {
         val after = vm.state.value
         assertTrue(after.reviewed == 1)
         assertTrue(after.card == null || after.card!!.cardId != first!!.cardId)
-        assertEquals(5, after.dueCount)
+        assertEquals(8, after.dueCount)
     }
 
     @Test
-    fun `import creates a read and a listen card for every word`() {
+    fun `import creates read, listen and produce cards for every word`() {
         vm.preview(lecture)
         vm.importNow(lecture, title = "第三课")
 
@@ -130,7 +131,39 @@ class AppViewModelTest {
         ).use { c ->
             buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) }
         }
-        assertEquals(mapOf("read" to 3, "listen" to 3), bySkill)
+        assertEquals(mapOf("read" to 3, "listen" to 3, "produce" to 3), bySkill)
+    }
+
+    @Test
+    fun `produce card resolves typed pinyin to the hanzi`() {
+        vm.preview(lecture)
+        vm.importNow(lecture, title = "第三课")
+        vm.go(Screen.REVIEW)
+
+        // Skip the read and listen cards.
+        repeat(6) { vm.rate(com.zike.app.core.srs.Rating.GOOD) }
+        val produce = vm.state.value.card!!
+        assertEquals("produce", produce.skill)
+
+        vm.checkProduce(produce.pinyinPlain)
+
+        val after = vm.state.value
+        assertTrue(after.revealed)
+        assertEquals(ProduceVerdict.CORRECT, after.produceVerdict)
+        assertEquals(produce.hanzi, after.card!!.hanzi)
+    }
+
+    @Test
+    fun `a wrong produce answer still reveals the right word`() {
+        vm.preview(lecture)
+        vm.importNow(lecture, title = "第三课")
+        vm.go(Screen.REVIEW)
+        repeat(6) { vm.rate(com.zike.app.core.srs.Rating.GOOD) }
+
+        vm.checkProduce("zzzz")
+
+        assertEquals(ProduceVerdict.WRONG, vm.state.value.produceVerdict)
+        assertTrue(vm.state.value.revealed)
     }
 
     @Test

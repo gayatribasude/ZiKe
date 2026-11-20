@@ -13,6 +13,8 @@ data class ReviewCard(
     val gloss: String?,
     val skill: String,
     val state: SrsCard,
+    /** Canonical reading (`xue2 sheng5`); empty only for hand-built cards. */
+    val pinyinNum: String = "",
 )
 
 /**
@@ -80,7 +82,7 @@ class SrsRepository(private val db: SQLiteDatabase) {
         val cards = db.rawQuery(
             "SELECT c.id, c.word_id, w.hanzi, w.pinyin, w.pinyin_plain, w.gloss, c.skill, " +
                 "c.stability, c.difficulty, c.reps, c.lapses, c.state, c.due_at, c.last_review, " +
-                "c.elapsed_days, c.scheduled_days " +
+                "c.elapsed_days, c.scheduled_days, w.pinyin_num " +
                 "FROM cards c JOIN words w ON w.id = c.word_id " +
                 "WHERE c.suspended = 0 AND c.word_id IS NOT NULL " +
                 "AND (c.due_at IS NULL OR c.due_at <= ?) " +
@@ -109,6 +111,7 @@ class SrsRepository(private val db: SQLiteDatabase) {
                                 elapsedDays = if (c.isNull(14)) null else c.getInt(14),
                                 scheduledDays = if (c.isNull(15)) null else c.getInt(15),
                             ),
+                            pinyinNum = c.getString(16),
                         ),
                     )
                 }
@@ -121,7 +124,7 @@ class SrsRepository(private val db: SQLiteDatabase) {
         db.rawQuery(
             "SELECT c.id, c.word_id, w.hanzi, w.pinyin, w.pinyin_plain, w.gloss, c.skill, " +
                 "c.stability, c.difficulty, c.reps, c.lapses, c.state, c.due_at, c.last_review, " +
-                "c.elapsed_days, c.scheduled_days " +
+                "c.elapsed_days, c.scheduled_days, w.pinyin_num " +
                 "FROM cards c JOIN words w ON w.id = c.word_id WHERE c.id = ?",
             arrayOf(cardId.toString()),
         ).use { c ->
@@ -142,7 +145,10 @@ class SrsRepository(private val db: SQLiteDatabase) {
                     phase = Phase.valueOf(c.getString(11).uppercase()),
                     dueAt = if (c.isNull(12)) null else Instant.parse(c.getString(12)),
                     lastReview = if (c.isNull(13)) null else Instant.parse(c.getString(13)),
+                    elapsedDays = if (c.isNull(14)) null else c.getInt(14),
+                    scheduledDays = if (c.isNull(15)) null else c.getInt(15),
                 ),
+                pinyinNum = c.getString(16),
             )
         }
 
@@ -213,7 +219,8 @@ class SrsRepository(private val db: SQLiteDatabase) {
     fun retired(): List<ReviewCard> =
         db.rawQuery(
             "SELECT c.id, c.word_id, w.hanzi, w.pinyin, w.pinyin_plain, w.gloss, c.skill, " +
-                "c.stability, c.difficulty, c.reps, c.lapses, c.state, c.due_at, c.last_review " +
+                "c.stability, c.difficulty, c.reps, c.lapses, c.state, c.due_at, c.last_review, " +
+                "w.pinyin_num " +
                 "FROM cards c JOIN words w ON w.id = c.word_id " +
                 "WHERE c.suspended = 1 ORDER BY c.retired_at DESC",
             null,
@@ -236,6 +243,7 @@ class SrsRepository(private val db: SQLiteDatabase) {
                                 lapses = c.getInt(10),
                                 phase = Phase.valueOf(c.getString(11).uppercase()),
                             ),
+                            pinyinNum = c.getString(14),
                         ),
                     )
                 }

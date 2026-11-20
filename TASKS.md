@@ -21,9 +21,11 @@ Legend: `[x]` done · `[ ]` next · `[~]` in progress
 
 ## M5 — Produce
 
-- [ ] T5.1 Pinyin input field + tone-insensitive matching
-- [ ] T5.2 Resolve typed pinyin to the word's hanzi; offer alternatives
-- [ ] T5.3 Create `produce` cards on import
+- [x] T5.1 Pinyin input field + tone-insensitive matching
+- [x] T5.2 Resolve typed pinyin to the word's hanzi; reveal on check
+- [x] T5.3 Create `produce` cards on import
+- [ ] T5.4 Accept a hanzi answer typed with an IME (already accepted) and
+      show alternate readings when the word is polyphonic
 
 ## M6 — Handwriting
 

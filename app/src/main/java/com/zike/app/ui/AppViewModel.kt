@@ -16,6 +16,8 @@ import com.zike.app.core.ingest.IngestRepository
 import com.zike.app.core.ingest.Limits
 import com.zike.app.core.ingest.Pipeline
 import com.zike.app.core.ingest.WordStatus
+import com.zike.app.core.produce.ProduceCheck
+import com.zike.app.core.produce.ProduceVerdict
 import com.zike.app.core.srs.Rating
 import com.zike.app.core.srs.ReviewCard
 import com.zike.app.core.srs.SrsRepository
@@ -41,6 +43,8 @@ data class UiState(
     val error: String? = null,
     val card: ReviewCard? = null,
     val revealed: Boolean = false,
+    /** Set when a produce card has been checked; null for other skills. */
+    val produceVerdict: ProduceVerdict? = null,
     val retired: List<ReviewCard> = emptyList(),
     val reviewed: Int = 0,
     /** Flips false the first time the device cannot speak Chinese. */
@@ -56,9 +60,10 @@ class AppViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(app) {
 
     companion object {
-        /** Skills a fresh import is ready to train. `produce` follows its own UI. */
-        private val IMPORT_SKILLS = listOf("read", "listen")
+        /** Skills a fresh import is ready to train. `handwrite`/`speak` follow. */
+        private val IMPORT_SKILLS = listOf("read", "listen", "produce")
         private const val LISTEN = "listen"
+        private const val PRODUCE = "produce"
     }
 
     private val db = Db.get(app)
@@ -166,13 +171,33 @@ class AppViewModel @JvmOverloads constructor(
             queue = srsRepo.due()
             val next = queue.firstOrNull()
             _state.update {
-                it.copy(screen = Screen.REVIEW, card = next, revealed = false, reviewed = 0)
+                it.copy(
+                    screen = Screen.REVIEW,
+                    card = next,
+                    revealed = false,
+                    produceVerdict = null,
+                    reviewed = 0,
+                )
             }
             playIfListening(next)
         }
     }
 
     fun reveal() = _state.update { it.copy(revealed = true) }
+
+    /**
+     * Grades a produce card's typed answer and reveals it. The FSRS rating is
+     * still chosen by the learner: a correct answer they guessed is not Easy.
+     */
+    fun checkProduce(input: String) {
+        val card = _state.value.card ?: return
+        if (card.skill != PRODUCE) return
+        val answer = card.pinyinNum.ifBlank {
+            com.zike.app.core.pinyin.Pinyin.parseLoose(card.pinyin).joinToString(" ")
+        }
+        val verdict = ProduceCheck.check(input, card.hanzi, answer)
+        _state.update { it.copy(revealed = true, produceVerdict = verdict) }
+    }
 
     fun rate(rating: Rating) {
         val card = _state.value.card ?: return
@@ -182,7 +207,12 @@ class AppViewModel @JvmOverloads constructor(
             val next = queue.firstOrNull() ?: srsRepo.due().firstOrNull()
             refresh()
             _state.update {
-                it.copy(card = next, revealed = false, reviewed = it.reviewed + 1)
+                it.copy(
+                    card = next,
+                    revealed = false,
+                    produceVerdict = null,
+                    reviewed = it.reviewed + 1,
+                )
             }
             playIfListening(next)
         }
@@ -196,7 +226,7 @@ class AppViewModel @JvmOverloads constructor(
             val next = queue.firstOrNull()
             refresh()
             _state.update {
-                it.copy(card = next, revealed = false)
+                it.copy(card = next, revealed = false, produceVerdict = null)
             }
             playIfListening(next)
         }
