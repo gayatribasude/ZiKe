@@ -3,6 +3,9 @@ package com.zike.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.zike.app.core.audio.AndroidSpeech
+import com.zike.app.core.audio.AudioStore
+import com.zike.app.core.audio.Speech
 import com.zike.app.core.db.Db
 import com.zike.app.core.db.DictStore
 import com.zike.app.core.dict.Dictionary
@@ -23,7 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.io.File
 
 enum class Screen { HOME, PASTE, REVIEW, RETIRED }
 
@@ -40,6 +43,8 @@ data class UiState(
     val revealed: Boolean = false,
     val retired: List<ReviewCard> = emptyList(),
     val reviewed: Int = 0,
+    /** Flips false the first time the device cannot speak Chinese. */
+    val audioAvailable: Boolean = true,
 ) {
     val reviewDone: Boolean get() = screen == Screen.REVIEW && card == null
 }
@@ -47,7 +52,14 @@ data class UiState(
 class AppViewModel @JvmOverloads constructor(
     app: Application,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    audio: Speech? = null,
 ) : AndroidViewModel(app) {
+
+    companion object {
+        /** Skills a fresh import is ready to train. `produce` follows its own UI. */
+        private val IMPORT_SKILLS = listOf("read", "listen")
+        private const val LISTEN = "listen"
+    }
 
     private val db = Db.get(app)
     private val dictStore = DictStore(db)
@@ -57,6 +69,11 @@ class AppViewModel @JvmOverloads constructor(
     private val pipeline = Pipeline(dictionary, Limits(bulk = false))
     private val ingestRepo = IngestRepository(db)
     private val srsRepo = SrsRepository(db)
+
+    private val speech: Speech = audio ?: AndroidSpeech(
+        app,
+        AudioStore(File(app.filesDir, "audio")),
+    )
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -117,16 +134,16 @@ class AppViewModel @JvmOverloads constructor(
             try {
                 val preview = _state.value.preview ?: pipeline.preview(text)
                 val result = ingestRepo.commit(text, preview, title)
-                val created = if (result.wordIds.isNotEmpty()) {
-                    srsRepo.createCards("read", result.wordIds)
-                } else {
+                val created = if (result.wordIds.isEmpty()) {
                     0
+                } else {
+                    IMPORT_SKILLS.sumOf { srsRepo.createCards(it, result.wordIds) }
                 }
                 refresh()
                 _state.update {
                     it.copy(
                         preview = null,
-                        lastImport = result.copy(occurrences = created),
+                        lastImport = result.copy(cardsCreated = created),
                         error = if (created == 0 && !result.alreadyImported) {
                             "No card was created — every row needed review or was already known."
                         } else {
@@ -147,9 +164,11 @@ class AppViewModel @JvmOverloads constructor(
     fun startReview() {
         viewModelScope.launch(io) {
             queue = srsRepo.due()
+            val next = queue.firstOrNull()
             _state.update {
-                it.copy(screen = Screen.REVIEW, card = queue.firstOrNull(), revealed = false, reviewed = 0)
+                it.copy(screen = Screen.REVIEW, card = next, revealed = false, reviewed = 0)
             }
+            playIfListening(next)
         }
     }
 
@@ -165,6 +184,7 @@ class AppViewModel @JvmOverloads constructor(
             _state.update {
                 it.copy(card = next, revealed = false, reviewed = it.reviewed + 1)
             }
+            playIfListening(next)
         }
     }
 
@@ -173,10 +193,12 @@ class AppViewModel @JvmOverloads constructor(
         viewModelScope.launch(io) {
             srsRepo.retire(card.cardId)
             queue = queue.drop(1)
+            val next = queue.firstOrNull()
             refresh()
             _state.update {
-                it.copy(card = queue.firstOrNull(), revealed = false)
+                it.copy(card = next, revealed = false)
             }
+            playIfListening(next)
         }
     }
 
@@ -187,6 +209,27 @@ class AppViewModel @JvmOverloads constructor(
             refresh()
             _state.update { it.copy(retired = list) }
         }
+    }
+
+    /** Play the visible word, on demand. Listening cards also auto-play. */
+    fun speakCurrent() {
+        _state.value.card?.let { speak(it.hanzi) }
+    }
+
+    private fun playIfListening(card: ReviewCard?) {
+        if (card?.skill == LISTEN) speak(card.hanzi)
+    }
+
+    private fun speak(hanzi: String) {
+        viewModelScope.launch(io) {
+            val played = runCatching { speech.play(hanzi) }.getOrDefault(false)
+            if (!played) _state.update { it.copy(audioAvailable = false) }
+        }
+    }
+
+    override fun onCleared() {
+        speech.close()
+        super.onCleared()
     }
 
     fun statusCounts(preview: IngestPreview): Map<WordStatus, Int> =

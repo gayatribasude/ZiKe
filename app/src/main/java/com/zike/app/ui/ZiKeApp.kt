@@ -37,6 +37,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                 Screen.REVIEW -> ReviewScreen(
                     state = state,
                     onReveal = vm::reveal,
+                    onSpeak = vm::speakCurrent,
                     onRate = vm::rate,
                     onRetire = vm::retireCurrent,
                     onBack = { vm.go(Screen.HOME) },

@@ -75,9 +75,9 @@ class SrsRepository(private val db: SQLiteDatabase) {
             arrayOf(now.toString()),
         ).use { c -> c.moveToFirst(); c.getInt(0) }
 
-    /** Due now, oldest first. New cards are included once their due_at passes. */
-    fun due(now: Instant = Instant.now(), limit: Int = 50): List<ReviewCard> =
-        db.rawQuery(
+    /** Due now, oldest first, with sibling cards kept apart. */
+    fun due(now: Instant = Instant.now(), limit: Int = 50): List<ReviewCard> {
+        val cards = db.rawQuery(
             "SELECT c.id, c.word_id, w.hanzi, w.pinyin, w.pinyin_plain, w.gloss, c.skill, " +
                 "c.stability, c.difficulty, c.reps, c.lapses, c.state, c.due_at, c.last_review, " +
                 "c.elapsed_days, c.scheduled_days " +
@@ -114,6 +114,8 @@ class SrsRepository(private val db: SQLiteDatabase) {
                 }
             }
         }
+        return SiblingSpacing.space(cards)
+    }
 
     fun findCard(cardId: Long): ReviewCard? =
         db.rawQuery(

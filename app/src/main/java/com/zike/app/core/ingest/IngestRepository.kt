@@ -10,6 +10,8 @@ data class CommitResult(
     val updatedWords: Int,
     val occurrences: Int,
     val skipped: Int,
+    /** Cards materialised by the caller after the commit (read + listen). */
+    val cardsCreated: Int = 0,
     /** Word rows touched by this import, so cards can be created for them. */
     val wordIds: List<Long> = emptyList(),
     /** Same text was already ingested — nothing changed. */

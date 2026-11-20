@@ -76,6 +76,7 @@ class HomeScreenTest {
                     insertedWords = 5,
                     updatedWords = 1,
                     occurrences = 5,
+                    cardsCreated = 5,
                     skipped = 1,
                 ),
             ),

@@ -3,6 +3,7 @@ package com.zike.app.ui
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.zike.app.core.audio.Speech
 import com.zike.app.core.db.Db
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -10,6 +11,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -29,6 +31,7 @@ class AppViewModelTest {
     private lateinit var app: Application
     private lateinit var vm: AppViewModel
     private val dispatcher = UnconfinedTestDispatcher()
+    private val speech = RecordingSpeech()
 
     private val lecture = """
         | 银行 | yínháng | bank |
@@ -42,7 +45,7 @@ class AppViewModelTest {
         app = ApplicationProvider.getApplicationContext()
         app.deleteDatabase("zike.db")
         Db.close()
-        vm = AppViewModel(app, io = dispatcher)
+        vm = AppViewModel(app, io = dispatcher, audio = speech)
     }
 
     @After
@@ -77,7 +80,8 @@ class AppViewModelTest {
 
         val state = vm.state.value
         assertEquals(3, state.wordCount)
-        assertEquals(3, state.dueCount)
+        // One read card and one listen card per word.
+        assertEquals(6, state.dueCount)
         assertNull(state.error)
         assertNotNull(state.lastImport)
     }
@@ -112,7 +116,59 @@ class AppViewModelTest {
         val after = vm.state.value
         assertTrue(after.reviewed == 1)
         assertTrue(after.card == null || after.card!!.cardId != first!!.cardId)
-        assertEquals(2, after.dueCount)
+        assertEquals(5, after.dueCount)
+    }
+
+    @Test
+    fun `import creates a read and a listen card for every word`() {
+        vm.preview(lecture)
+        vm.importNow(lecture, title = "第三课")
+
+        val bySkill = Db.get(app).rawQuery(
+            "SELECT skill, COUNT(*) FROM cards GROUP BY skill",
+            null,
+        ).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) }
+        }
+        assertEquals(mapOf("read" to 3, "listen" to 3), bySkill)
+    }
+
+    @Test
+    fun `speaking the current card asks the engine for the hanzi`() {
+        vm.preview(lecture)
+        vm.importNow(lecture, title = "第三课")
+        vm.go(Screen.REVIEW)
+
+        val current = vm.state.value.card!!
+        vm.speakCurrent()
+
+        assertEquals(current.hanzi, speech.played.last())
+    }
+
+    @Test
+    fun `a silent engine is surfaced instead of hiding the failure`() {
+        vm.preview(lecture)
+        vm.importNow(lecture, title = "第三课")
+        vm.go(Screen.REVIEW)
+
+        speech.succeeds = false
+        vm.speakCurrent()
+
+        assertFalse(vm.state.value.audioAvailable)
+    }
+
+    @Test
+    fun `a listening card auto-plays when it comes up`() {
+        vm.preview(lecture)
+        vm.importNow(lecture, title = "第三课")
+        vm.go(Screen.REVIEW)
+
+        // Three read cards are created first, then three listening cards.
+        repeat(3) { vm.rate(com.zike.app.core.srs.Rating.GOOD) }
+
+        val current = vm.state.value.card!!
+        assertEquals("listen", current.skill)
+        assertTrue(speech.played.contains(current.hanzi))
     }
 
     @Test
@@ -122,4 +178,18 @@ class AppViewModelTest {
         assertTrue(vm.state.value.error!!.contains("limit is 40000"))
         assertNull(vm.state.value.preview)
     }
+}
+
+private class RecordingSpeech : Speech {
+    val played = mutableListOf<String>()
+    var succeeds = true
+    override val available: Boolean = true
+
+    override suspend fun play(text: String): Boolean {
+        played += text
+        return succeeds
+    }
+
+    override fun stop() = Unit
+    override fun close() = Unit
 }

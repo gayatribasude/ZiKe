@@ -69,7 +69,7 @@ fun HomeScreen(
                     Text(
                         "${state.lastImport.insertedWords} new · " +
                             "${state.lastImport.updatedWords} known · " +
-                            "${state.lastImport.occurrences} cards created" +
+                            "${state.lastImport.cardsCreated} cards created" +
                             if (state.lastImport.skipped > 0) " · ${state.lastImport.skipped} need review" else "",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -26,6 +26,7 @@ import com.zike.app.core.srs.Rating
 fun ReviewScreen(
     state: UiState,
     onReveal: () -> Unit,
+    onSpeak: () -> Unit,
     onRate: (Rating) -> Unit,
     onRetire: () -> Unit,
     onBack: () -> Unit,
@@ -60,10 +61,37 @@ fun ReviewScreen(
             return@Column
         }
 
+        // A listening card hides its answer text until reveal; showing the hanzi
+        // would turn "did you understand the audio" into a reading question.
+        val listening = card.skill == "listen"
+
         Spacer(Modifier.height(24.dp))
         Text(card.skill, fontSize = 11.sp, letterSpacing = 2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
-        Text(card.hanzi, fontSize = 56.sp, fontWeight = FontWeight.Medium)
+
+        if (listening && !state.revealed) {
+            Text("?", fontSize = 56.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(14.dp))
+            Button(onClick = onSpeak, modifier = Modifier.fillMaxWidth()) {
+                Text("Play audio")
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (state.audioAvailable) {
+                    "Listen, then show the answer."
+                } else {
+                    "No Chinese voice on this device — install one in Android's text-to-speech settings."
+                },
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Text(card.hanzi, fontSize = 56.sp, fontWeight = FontWeight.Medium)
+            TextButton(onClick = onSpeak) {
+                Text(if (listening) "Play again" else "Play audio")
+            }
+        }
         Spacer(Modifier.height(18.dp))
 
         if (!state.revealed) {

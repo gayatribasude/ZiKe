@@ -1,0 +1,52 @@
+# Tasks
+
+Legend: `[x]` done · `[ ]` next · `[~]` in progress
+
+## M3 — Review loop
+
+- [x] T3.1 `SrsRepository`: materialise cards, due queue, rate, retire
+- [x] T3.2 FSRS-4.5 with injectable clock
+- [x] T3.3 Home / Paste / Review / Retired screens
+- [x] T3.4 Sibling spacing (max 2 deferrals) applied to the due queue
+- [x] T3.5 `read` + `listen` cards created on import
+
+## M4 — Audio
+
+- [x] T4.1 `AudioStore`: content-addressed names, size, clear
+- [x] T4.2 `AndroidSpeech`: system TTS, WAV cache, MediaPlayer playback
+- [x] T4.3 `listen` card hides hanzi; play/replay button
+- [x] T4.4 Honest failure when no Chinese voice is installed
+- [ ] T4.5 Cache cap + "clear audio cache" in settings
+- [ ] T4.6 Voice picker (per-engine voice names)
+
+## M5 — Produce
+
+- [ ] T5.1 Pinyin input field + tone-insensitive matching
+- [ ] T5.2 Resolve typed pinyin to the word's hanzi; offer alternatives
+- [ ] T5.3 Create `produce` cards on import
+
+## M6 — Handwriting
+
+- [ ] T6.1 Stroke capture canvas (no external data yet)
+- [ ] T6.2 Self-check against the character, then reveal
+- [ ] T6.3 Stroke-order data decision (hanzi-writer dataset vs none)
+- [ ] T6.4 Create `handwrite` cards
+
+## M7 — Speaking
+
+- [ ] T7.1 `MediaRecorder` capture, playback next to TTS reference
+- [ ] T7.2 Self-compare flow; no ASR in this phase
+- [ ] T7.3 Create `speak` cards
+
+## M8 — Settings / polish
+
+- [ ] T8.1 Adjustable limits (currently 40k chars, 500 rows, 300 new words)
+- [ ] T8.2 Daily new-card cap
+- [ ] T8.3 Notion sync (optional; paste already works)
+- [ ] T8.4 HSK chapter vocabulary source (deferred, see web prototype B1)
+
+## Guardrails
+
+- Never truncate: throw a typed error with the limit in the message.
+- Every feature lands with tests against the real schema/dictionary.
+- Keep the APK under ~20 MB and the build under 1.5 GB.

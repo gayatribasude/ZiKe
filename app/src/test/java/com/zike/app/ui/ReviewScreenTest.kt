@@ -40,6 +40,7 @@ class ReviewScreenTest {
                 ReviewScreen(
                     state = UiState(screen = Screen.REVIEW, card = card),
                     onReveal = {},
+                    onSpeak = {},
                     onRate = {},
                     onRetire = {},
                     onBack = {},
@@ -59,6 +60,7 @@ class ReviewScreenTest {
                 ReviewScreen(
                     state = UiState(screen = Screen.REVIEW, card = card, revealed = true),
                     onReveal = {},
+                    onSpeak = {},
                     onRate = {},
                     onRetire = {},
                     onBack = {},
@@ -81,6 +83,7 @@ class ReviewScreenTest {
                 ReviewScreen(
                     state = UiState(screen = Screen.REVIEW, card = card, revealed = true),
                     onReveal = {},
+                    onSpeak = {},
                     onRate = { rated = it },
                     onRetire = {},
                     onBack = {},
@@ -93,12 +96,117 @@ class ReviewScreenTest {
     }
 
     @Test
+    fun `play button reports a speak request`() {
+        var plays = 0
+        compose.setContent {
+            ZiKeTheme {
+                ReviewScreen(
+                    state = UiState(screen = Screen.REVIEW, card = card),
+                    onReveal = {},
+                    onSpeak = { plays++ },
+                    onRate = {},
+                    onRetire = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Play audio").performClick()
+        assertEquals(1, plays)
+    }
+
+    @Test
+    fun `reading card shows the hanzi without needing audio`() {
+        compose.setContent {
+            ZiKeTheme {
+                ReviewScreen(
+                    state = UiState(screen = Screen.REVIEW, card = card),
+                    onReveal = {},
+                    onSpeak = {},
+                    onRate = {},
+                    onRetire = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("银行").assertIsDisplayed()
+        compose.onNodeWithText("Play audio").assertIsDisplayed()
+    }
+
+    @Test
+    fun `listening card hides the hanzi and plays audio instead`() {
+        val listen = card.copy(skill = "listen")
+        compose.setContent {
+            ZiKeTheme {
+                ReviewScreen(
+                    state = UiState(screen = Screen.REVIEW, card = listen),
+                    onReveal = {},
+                    onSpeak = {},
+                    onRate = {},
+                    onRetire = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("银行").assertDoesNotExist()
+        compose.onNodeWithText("?").assertIsDisplayed()
+        compose.onNodeWithText("Play audio").assertIsDisplayed()
+    }
+
+    @Test
+    fun `listening card admits when the device has no Chinese voice`() {
+        val listen = card.copy(skill = "listen")
+        compose.setContent {
+            ZiKeTheme {
+                ReviewScreen(
+                    state = UiState(
+                        screen = Screen.REVIEW,
+                        card = listen,
+                        audioAvailable = false,
+                    ),
+                    onReveal = {},
+                    onSpeak = {},
+                    onRate = {},
+                    onRetire = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("No Chinese voice on this device — install one in Android's text-to-speech settings.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `revealed listening card shows the word and offers a replay`() {
+        val listen = card.copy(skill = "listen")
+        compose.setContent {
+            ZiKeTheme {
+                ReviewScreen(
+                    state = UiState(screen = Screen.REVIEW, card = listen, revealed = true),
+                    onReveal = {},
+                    onSpeak = {},
+                    onRate = {},
+                    onRetire = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("银行").assertIsDisplayed()
+        compose.onNodeWithText("Play again").assertIsDisplayed()
+    }
+
+    @Test
     fun `empty queue says so instead of showing a ghost card`() {
         compose.setContent {
             ZiKeTheme {
                 ReviewScreen(
                     state = UiState(screen = Screen.REVIEW, card = null, reviewed = 2),
                     onReveal = {},
+                    onSpeak = {},
                     onRate = {},
                     onRetire = {},
                     onBack = {},
