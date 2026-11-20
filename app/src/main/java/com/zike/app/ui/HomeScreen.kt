@@ -1,136 +1,136 @@
 package com.zike.app.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private enum class StageState { DONE, NEXT, LATER }
-
-private data class Stage(
-    val title: String,
-    val detail: String,
-    val state: StageState,
-)
-
-private val stages = listOf(
-    Stage("Scaffold", "Kotlin · Compose · Gradle", StageState.DONE),
-    Stage("Dictionary", "CC-CEDICT 125,446 entries", StageState.NEXT),
-    Stage("Pinyin", "canonical forms + validation", StageState.NEXT),
-    Stage("Import", "paste notes, validate, reconcile", StageState.LATER),
-    Stage("Review", "FSRS, sibling-spaced", StageState.LATER),
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen() {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
+fun HomeScreen(
+    state: UiState,
+    onPaste: () -> Unit,
+    onReview: () -> Unit,
+    onRetired: () -> Unit,
+    onDismissImport: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = "HSK · personal",
+            fontSize = 11.sp,
+            letterSpacing = 2.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "字课 ZiKe",
+            fontSize = 30.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = "Paste a lecture, review what survives validation.",
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat("words", state.wordCount, Modifier.weight(1f))
+            Stat("due", state.dueCount, Modifier.weight(1f))
+            Stat("retired", state.retiredCount, Modifier.weight(1f))
+        }
+
+        if (state.lastImport != null) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Imported", fontWeight = FontWeight.Medium)
                     Text(
-                        text = "字课",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 22.sp,
-                    )
-                },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item {
-                Column {
-                    Text(
-                        text = "HSK · personal",
-                        fontSize = 11.sp,
-                        letterSpacing = 2.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Notes in, correct cards out.",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Vocabulary and pinyin that survive validation " +
-                            "instead of quietly teaching the wrong tone.",
+                        "${state.lastImport.insertedWords} new · " +
+                            "${state.lastImport.updatedWords} known · " +
+                            "${state.lastImport.occurrences} cards created" +
+                            if (state.lastImport.skipped > 0) " · ${state.lastImport.skipped} need review" else "",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (state.lastImport.alreadyImported) {
+                        Text(
+                            "This exact paste was already imported — nothing changed.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedButton(onClick = onDismissImport) { Text("Dismiss") }
                 }
             }
+        }
 
-            item { Spacer(Modifier.height(8.dp)) }
+        Spacer(Modifier.height(4.dp))
 
-            items(stages.size) { index ->
-                StageRow(stages[index])
-            }
+        Button(onClick = onPaste, modifier = Modifier.fillMaxWidth()) {
+            Text("Paste lecture notes")
+        }
+        Button(
+            onClick = onReview,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = state.ready,
+        ) {
+            Text(if (state.dueCount == 0) "Review (nothing due)" else "Review ${state.dueCount}")
+        }
+        OutlinedButton(onClick = onRetired, modifier = Modifier.fillMaxWidth()) {
+            Text("Retired shelf (${state.retiredCount})")
+        }
+
+        if (!state.ready) {
+            Text(
+                "Preparing dictionary…",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
-private fun StageRow(stage: Stage) {
-    val dot = when (stage.state) {
-        StageState.DONE -> Color(0xFF2E7D32)
-        StageState.NEXT -> Color(0xFFF9A825)
-        StageState.LATER -> MaterialTheme.colorScheme.outlineVariant
-    }
-
+private fun Stat(label: String, value: Int, modifier: Modifier = Modifier) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        color = Color.Transparent,
+        tonalElevation = 1.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
+            horizontalAlignment = Alignment.Start,
         ) {
-            Surface(
-                modifier = Modifier.size(8.dp),
-                shape = CircleShape,
-                color = dot,
-                content = {},
-            )
-            Spacer(Modifier.size(12.dp))
-            Column {
-                Text(stage.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(value.toString(), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stage.detail,
-                    fontSize = 12.sp,
+                    label,
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.width(2.dp))
             }
         }
     }

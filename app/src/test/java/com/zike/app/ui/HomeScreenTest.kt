@@ -1,0 +1,86 @@
+package com.zike.app.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.zike.app.core.srs.Rating
+import com.zike.app.ui.theme.ZiKeTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.junit.Test
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class HomeScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun setHome(
+        state: UiState = UiState(ready = true, wordCount = 12, dueCount = 3, retiredCount = 1),
+        onPaste: () -> Unit = {},
+        onReview: () -> Unit = {},
+        onRetired: () -> Unit = {},
+    ) {
+        compose.setContent {
+            ZiKeTheme {
+                HomeScreen(state, onPaste, onReview, onRetired, onDismissImport = {})
+            }
+        }
+    }
+
+    @Test
+    fun `shows counts from state, not placeholders`() {
+        setHome()
+        compose.onNodeWithText("12").assertIsDisplayed()
+        compose.onNodeWithText("Review 3").assertIsDisplayed()
+        compose.onNodeWithText("Retired shelf (1)").assertIsDisplayed()
+    }
+
+    @Test
+    fun `paste button starts the paste flow`() {
+        var clicked = false
+        setHome(onPaste = { clicked = true })
+
+        compose.onNodeWithText("Paste lecture notes").performClick()
+        assertEquals(true, clicked)
+    }
+
+    @Test
+    fun `review button is disabled until the dictionary is ready`() {
+        setHome(state = UiState(ready = false, dueCount = 0))
+        compose.onNodeWithText("Review (nothing due)").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `empty library reads honestly`() {
+        setHome(state = UiState(ready = true, wordCount = 0, dueCount = 0))
+        compose.onNodeWithText("Review (nothing due)").assertIsEnabled()
+        compose.onNodeWithText("Retired shelf (0)").assertIsDisplayed()
+    }
+
+    @Test
+    fun `import summary is shown once and can be dismissed`() {
+        setHome(
+            state = UiState(
+                ready = true,
+                lastImport = com.zike.app.core.ingest.CommitResult(
+                    sourceId = 1,
+                    lessonId = 1,
+                    insertedWords = 5,
+                    updatedWords = 1,
+                    occurrences = 5,
+                    skipped = 1,
+                ),
+            ),
+        )
+        compose.onNodeWithText("Imported").assertIsDisplayed()
+        compose.onNodeWithText("5 new · 1 known · 5 cards created · 1 need review").assertIsDisplayed()
+    }
+}

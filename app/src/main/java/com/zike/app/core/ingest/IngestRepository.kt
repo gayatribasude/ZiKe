@@ -10,6 +10,8 @@ data class CommitResult(
     val updatedWords: Int,
     val occurrences: Int,
     val skipped: Int,
+    /** Word rows touched by this import, so cards can be created for them. */
+    val wordIds: List<Long> = emptyList(),
     /** Same text was already ingested — nothing changed. */
     val alreadyImported: Boolean = false,
 )
@@ -73,6 +75,7 @@ class IngestRepository(private val db: SQLiteDatabase) {
             var updated = 0
             var occurrences = 0
             var skipped = 0
+            val touched = mutableListOf<Long>()
 
             for (word in preview.items) {
                 val dbStatus = when (word.status) {
@@ -110,6 +113,8 @@ class IngestRepository(private val db: SQLiteDatabase) {
                     wordId
                 }
 
+                touched += id
+
                 val added = db.compileStatement(
                     "INSERT OR IGNORE INTO word_occurrences (word_id, lesson_id, block_ref) VALUES (?, ?, ?)",
                 ).apply {
@@ -130,6 +135,7 @@ class IngestRepository(private val db: SQLiteDatabase) {
                 updatedWords = updated,
                 occurrences = occurrences,
                 skipped = skipped,
+                wordIds = touched,
             )
         } finally {
             db.endTransaction()

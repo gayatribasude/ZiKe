@@ -1,0 +1,72 @@
+package com.zike.app.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun ZiKeApp(state: UiState, vm: AppViewModel) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize()) {
+            when (state.screen) {
+                Screen.HOME -> HomeScreen(
+                    state = state,
+                    onPaste = { vm.go(Screen.PASTE) },
+                    onReview = { vm.go(Screen.REVIEW) },
+                    onRetired = { vm.go(Screen.RETIRED) },
+                    onDismissImport = vm::dismissImport,
+                )
+
+                Screen.PASTE -> PasteScreen(
+                    state = state,
+                    onPreview = vm::preview,
+                    onImport = { text -> vm.importNow(text) },
+                    onBack = { vm.go(Screen.HOME) },
+                )
+
+                Screen.REVIEW -> ReviewScreen(
+                    state = state,
+                    onReveal = vm::reveal,
+                    onRate = vm::rate,
+                    onRetire = vm::retireCurrent,
+                    onBack = { vm.go(Screen.HOME) },
+                )
+
+                Screen.RETIRED -> RetiredScreen(
+                    state = state,
+                    onRestore = vm::restore,
+                    onBack = { vm.go(Screen.HOME) },
+                )
+            }
+        }
+    }
+
+    state.error?.let { message ->
+        AlertDialog(
+            onDismissRequest = vm::dismissError,
+            confirmButton = {
+                TextButton(onClick = vm::dismissError) { Text("OK") }
+            },
+            title = { Text("Not imported") },
+            text = { Text(message) },
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+/** Convenience used by MainActivity; keeps the ViewModel wiring in one place. */
+@Composable
+fun ZiKeApp(vm: AppViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    ZiKeApp(state = state, vm = vm)
+}

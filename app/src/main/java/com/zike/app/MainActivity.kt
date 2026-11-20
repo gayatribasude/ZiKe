@@ -4,7 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.zike.app.ui.HomeScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zike.app.ui.AppViewModel
+import com.zike.app.ui.ZiKeApp
 import com.zike.app.ui.theme.ZiKeTheme
 
 class MainActivity : ComponentActivity() {
@@ -13,7 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             ZiKeTheme {
-                HomeScreen()
+                ZiKeApp(viewModel<AppViewModel>())
             }
         }
     }
