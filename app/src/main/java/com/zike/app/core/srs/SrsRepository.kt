@@ -94,36 +94,28 @@ class SrsRepository(private val db: SQLiteDatabase) {
                 "ORDER BY c.due_at IS NULL, c.due_at, c.id LIMIT ?",
             arrayOf(now.toString(), limit.toString()),
         ).use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    add(
-                        ReviewCard(
-                            cardId = c.getLong(0),
-                            wordId = c.getLong(1),
-                            hanzi = c.getString(2),
-                            pinyin = c.getString(3),
-                            pinyinPlain = c.getString(4),
-                            gloss = if (c.isNull(5)) null else c.getString(5),
-                            skill = c.getString(6),
-                            state = SrsCard(
-                                stability = if (c.isNull(7)) null else c.getDouble(7),
-                                difficulty = if (c.isNull(8)) null else c.getDouble(8),
-                                reps = c.getInt(9),
-                                lapses = c.getInt(10),
-                                phase = Phase.valueOf(c.getString(11).uppercase()),
-                                dueAt = if (c.isNull(12)) null else Instant.parse(c.getString(12)),
-                                lastReview = if (c.isNull(13)) null else Instant.parse(c.getString(13)),
-                                elapsedDays = if (c.isNull(14)) null else c.getInt(14),
-                                scheduledDays = if (c.isNull(15)) null else c.getInt(15),
-                            ),
-                            pinyinNum = c.getString(16),
-                        ),
-                    )
-                }
-            }
+            buildList { while (c.moveToNext()) add(readCard(c)) }
         }
         return SiblingSpacing.space(cards)
     }
+
+    /**
+     * Every live card of one word, in teaching order. Used by the word detail
+     * screen, which can review due cards or practise ahead when nothing is due.
+     */
+    fun cardsForWord(wordId: Long): List<ReviewCard> =
+        db.rawQuery(
+            "SELECT c.id, c.word_id, w.hanzi, w.pinyin, w.pinyin_plain, w.gloss, c.skill, " +
+                "c.stability, c.difficulty, c.reps, c.lapses, c.state, c.due_at, c.last_review, " +
+                "c.elapsed_days, c.scheduled_days, w.pinyin_num " +
+                "FROM cards c JOIN words w ON w.id = c.word_id " +
+                "WHERE c.suspended = 0 AND c.word_id = ? " +
+                "ORDER BY CASE c.skill WHEN 'read' THEN 0 WHEN 'listen' THEN 1 " +
+                "WHEN 'produce' THEN 2 WHEN 'handwrite' THEN 3 WHEN 'speak' THEN 4 ELSE 5 END, c.id",
+            arrayOf(wordId.toString()),
+        ).use { c ->
+            buildList { while (c.moveToNext()) add(readCard(c)) }
+        }
 
     fun findCard(cardId: Long): ReviewCard? =
         db.rawQuery(
@@ -132,30 +124,29 @@ class SrsRepository(private val db: SQLiteDatabase) {
                 "c.elapsed_days, c.scheduled_days, w.pinyin_num " +
                 "FROM cards c JOIN words w ON w.id = c.word_id WHERE c.id = ?",
             arrayOf(cardId.toString()),
-        ).use { c ->
-            if (!c.moveToFirst()) return null
-            ReviewCard(
-                cardId = c.getLong(0),
-                wordId = c.getLong(1),
-                hanzi = c.getString(2),
-                pinyin = c.getString(3),
-                pinyinPlain = c.getString(4),
-                gloss = if (c.isNull(5)) null else c.getString(5),
-                skill = c.getString(6),
-                state = SrsCard(
-                    stability = if (c.isNull(7)) null else c.getDouble(7),
-                    difficulty = if (c.isNull(8)) null else c.getDouble(8),
-                    reps = c.getInt(9),
-                    lapses = c.getInt(10),
-                    phase = Phase.valueOf(c.getString(11).uppercase()),
-                    dueAt = if (c.isNull(12)) null else Instant.parse(c.getString(12)),
-                    lastReview = if (c.isNull(13)) null else Instant.parse(c.getString(13)),
-                    elapsedDays = if (c.isNull(14)) null else c.getInt(14),
-                    scheduledDays = if (c.isNull(15)) null else c.getInt(15),
-                ),
-                pinyinNum = c.getString(16),
-            )
-        }
+        ).use { c -> if (c.moveToFirst()) readCard(c) else null }
+
+    private fun readCard(c: android.database.Cursor): ReviewCard = ReviewCard(
+        cardId = c.getLong(0),
+        wordId = c.getLong(1),
+        hanzi = c.getString(2),
+        pinyin = c.getString(3),
+        pinyinPlain = c.getString(4),
+        gloss = if (c.isNull(5)) null else c.getString(5),
+        skill = c.getString(6),
+        state = SrsCard(
+            stability = if (c.isNull(7)) null else c.getDouble(7),
+            difficulty = if (c.isNull(8)) null else c.getDouble(8),
+            reps = c.getInt(9),
+            lapses = c.getInt(10),
+            phase = Phase.valueOf(c.getString(11).uppercase()),
+            dueAt = if (c.isNull(12)) null else Instant.parse(c.getString(12)),
+            lastReview = if (c.isNull(13)) null else Instant.parse(c.getString(13)),
+            elapsedDays = if (c.isNull(14)) null else c.getInt(14),
+            scheduledDays = if (c.isNull(15)) null else c.getInt(15),
+        ),
+        pinyinNum = c.getString(16),
+    )
 
     fun rate(cardId: Long, rating: Rating, now: Instant = Instant.now()): SrsResult {
         val card = findCard(cardId) ?: error("no card $cardId")

@@ -35,6 +35,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     onRetired = { vm.go(Screen.RETIRED) },
                     onDismissImport = vm::dismissImport,
                     onFix = { vm.go(Screen.FIX) },
+                    onWords = { vm.go(Screen.WORDS) },
                 )
 
                 Screen.PASTE -> PasteScreen(
@@ -66,6 +67,19 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     onFix = vm::fixPending,
                     onDiscard = vm::discardPending,
                     onBack = { vm.go(Screen.HOME) },
+                )
+
+                Screen.WORDS -> WordsScreen(
+                    state = state,
+                    onSearch = vm::searchWords,
+                    onOpen = vm::openWord,
+                    onBack = { vm.go(Screen.HOME) },
+                )
+
+                Screen.WORD -> WordDetailScreen(
+                    state = state,
+                    onPractice = vm::practiceWord,
+                    onBack = { vm.go(Screen.WORDS) },
                 )
             }
         }

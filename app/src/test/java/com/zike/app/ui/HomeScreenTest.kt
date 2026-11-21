@@ -49,7 +49,8 @@ class HomeScreenTest {
         setHome()
         compose.onNodeWithText("12").assertIsDisplayed()
         compose.onNodeWithText("Review 3").assertIsDisplayed()
-        compose.onNodeWithText("Retired shelf (1)").assertIsDisplayed()
+        compose.onNodeWithText("Browse words (12)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Retired shelf (1)").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -71,7 +72,8 @@ class HomeScreenTest {
     fun `empty library reads honestly`() {
         setHome(state = UiState(ready = true, wordCount = 0, dueCount = 0))
         compose.onNodeWithText("Review (nothing due)").assertIsEnabled()
-        compose.onNodeWithText("Retired shelf (0)").assertIsDisplayed()
+        compose.onNodeWithText("Browse words (0)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Retired shelf (0)").performScrollTo().assertIsDisplayed()
     }
 
     @Test

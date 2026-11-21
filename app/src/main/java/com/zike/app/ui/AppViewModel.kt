@@ -25,6 +25,8 @@ import com.zike.app.core.produce.ProduceVerdict
 import com.zike.app.core.srs.Rating
 import com.zike.app.core.srs.ReviewCard
 import com.zike.app.core.srs.SrsRepository
+import com.zike.app.core.srs.VocabularyRepository
+import com.zike.app.core.srs.WordSummary
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,8 +35,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.Instant
 
-enum class Screen { HOME, PASTE, REVIEW, RETIRED, FIX }
+enum class Screen { HOME, PASTE, REVIEW, RETIRED, FIX, WORDS, WORD }
 
 data class UiState(
     val ready: Boolean = false,
@@ -47,6 +50,10 @@ data class UiState(
     val pending: List<PendingRow> = emptyList(),
     /** Per-row error from the last fix attempt, keyed by pending row id. */
     val pendingErrors: Map<Long, String> = emptyMap(),
+    /** Vocabulary browser: list, search text and the opened word. */
+    val words: List<WordSummary> = emptyList(),
+    val wordQuery: String = "",
+    val word: WordSummary? = null,
     val preview: IngestPreview? = null,
     val lastImport: CommitResult? = null,
     val error: String? = null,
@@ -84,6 +91,7 @@ class AppViewModel @JvmOverloads constructor(
     private val ingestRepo = IngestRepository(db)
     private val pendingRepo = PendingRepository(db, Validator(dictionary))
     private val srsRepo = SrsRepository(db)
+    private val vocabRepo = VocabularyRepository(db)
 
     private val speech: Speech = audio ?: AndroidSpeech(
         app,
@@ -94,6 +102,9 @@ class AppViewModel @JvmOverloads constructor(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var queue: List<ReviewCard> = emptyList()
+
+    /** Set while practising one word, so the session never drifts to others. */
+    private var sessionWordId: Long? = null
 
     init {
         viewModelScope.launch(io) {
@@ -148,6 +159,69 @@ class AppViewModel @JvmOverloads constructor(
             }
             Screen.REVIEW -> startReview()
             Screen.PASTE -> _state.update { it.copy(lastImport = null, preview = null) }
+            Screen.WORDS -> viewModelScope.launch(io) {
+                val list = vocabRepo.list(_state.value.wordQuery)
+                _state.update { it.copy(words = list) }
+            }
+            Screen.WORD -> Unit // opened through openWord(wordId)
+        }
+    }
+
+    /** Search as the learner types; stale results for an old query are dropped. */
+    fun searchWords(query: String) {
+        _state.update { it.copy(wordQuery = query) }
+        viewModelScope.launch(io) {
+            val list = vocabRepo.list(query)
+            _state.update { if (it.wordQuery == query) it.copy(words = list) else it }
+        }
+    }
+
+    fun openWord(wordId: Long) {
+        viewModelScope.launch(io) {
+            val word = vocabRepo.find(wordId)
+            _state.update {
+                it.copy(
+                    screen = Screen.WORD,
+                    word = word,
+                    error = if (word == null) "That word no longer exists." else null,
+                )
+            }
+        }
+    }
+
+    /**
+     * Opens a review session for one word. Due cards first; if nothing is due,
+     * the detail screen offers practice ahead and this honours that choice.
+     * Ratings still reschedule the cards — practice is not a sandbox.
+     */
+    fun practiceWord() {
+        val word = _state.value.word ?: return
+        viewModelScope.launch(io) {
+            val now = Instant.now()
+            val all = srsRepo.cardsForWord(word.wordId)
+            val due = all.filter { it.state.dueAt == null || !it.state.dueAt.isAfter(now) }
+            val cards = if (due.isNotEmpty()) due else all
+
+            if (cards.isEmpty()) {
+                _state.update {
+                    it.copy(error = "This word has no cards left — restore it from the retired shelf.")
+                }
+                return@launch
+            }
+
+            queue = cards
+            sessionWordId = word.wordId
+            val next = cards.first()
+            _state.update {
+                it.copy(
+                    screen = Screen.REVIEW,
+                    card = next,
+                    revealed = false,
+                    produceVerdict = null,
+                    reviewed = 0,
+                )
+            }
+            playIfListening(next)
         }
     }
 
@@ -255,6 +329,7 @@ class AppViewModel @JvmOverloads constructor(
 
     fun startReview() {
         viewModelScope.launch(io) {
+            sessionWordId = null
             queue = srsRepo.due()
             val next = queue.firstOrNull()
             _state.update {
@@ -291,7 +366,8 @@ class AppViewModel @JvmOverloads constructor(
         viewModelScope.launch(io) {
             srsRepo.rate(card.cardId, rating)
             queue = queue.drop(1)
-            val next = queue.firstOrNull() ?: srsRepo.due().firstOrNull()
+            val next = queue.firstOrNull()
+                ?: if (sessionWordId == null) srsRepo.due().firstOrNull() else null
             refresh()
             _state.update {
                 it.copy(

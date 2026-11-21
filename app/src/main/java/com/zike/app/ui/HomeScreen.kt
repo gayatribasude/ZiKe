@@ -32,6 +32,7 @@ fun HomeScreen(
     onRetired: () -> Unit,
     onDismissImport: () -> Unit,
     onFix: () -> Unit = {},
+    onWords: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -117,6 +118,9 @@ fun HomeScreen(
             enabled = state.ready,
         ) {
             Text(if (state.dueCount == 0) "Review (nothing due)" else "Review ${state.dueCount}")
+        }
+        OutlinedButton(onClick = onWords, modifier = Modifier.fillMaxWidth()) {
+            Text("Browse words (${state.wordCount})")
         }
         OutlinedButton(onClick = onRetired, modifier = Modifier.fillMaxWidth()) {
             Text("Retired shelf (${state.retiredCount})")
