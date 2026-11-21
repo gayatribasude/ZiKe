@@ -13,9 +13,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +42,7 @@ fun WordDetailScreen(
     state: UiState,
     onPractice: () -> Unit,
     onBack: () -> Unit,
+    onSaveGloss: (String) -> Unit = {},
     now: Instant = Instant.now(),
 ) {
     Column(
@@ -66,9 +73,44 @@ fun WordDetailScreen(
 
         Spacer(Modifier.height(8.dp))
         Headword(word)
-        word.gloss?.let {
-            Text(it, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        var editingGloss by remember(word.wordId) { mutableStateOf(false) }
+        var glossDraft by remember(word.wordId) { mutableStateOf(word.gloss.orEmpty()) }
+        if (editingGloss) {
+            OutlinedTextField(
+                value = glossDraft,
+                onValueChange = { glossDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Meaning") },
+                minLines = 1,
+                maxLines = 4,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    onSaveGloss(glossDraft)
+                    editingGloss = false
+                }) { Text("Save") }
+                OutlinedButton(onClick = {
+                    glossDraft = word.gloss.orEmpty()
+                    editingGloss = false
+                }) { Text("Cancel") }
+            }
+        } else {
+            Text(
+                word.gloss?.ifBlank { null } ?: "No meaning yet",
+                fontSize = 18.sp,
+                color = if (word.gloss.isNullOrBlank()) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            TextButton(onClick = {
+                glossDraft = word.gloss.orEmpty()
+                editingGloss = true
+            }) { Text("Edit meaning") }
         }
+
         Text(
             "status: ${word.status}",
             fontSize = 11.sp,

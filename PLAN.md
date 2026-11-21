@@ -68,6 +68,7 @@ GC, two workers, in-process Kotlin. Measured peak ≈ 771 MB.
 - M3 audio (`listen` cards, Android TTS cache) — done
 - M5 `produce` (English prompt → typed pinyin → hanzi) — done
 - Backup/export (SAF snapshot, replace restore) — done
+- Word meaning (gloss) editing from detail — done
 - Next: handwriting canvas, speech recording
 
 ## Audio

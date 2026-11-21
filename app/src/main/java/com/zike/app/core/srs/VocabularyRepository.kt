@@ -94,4 +94,10 @@ class VocabularyRepository(private val db: SQLiteDatabase) {
     }
 
     fun find(wordId: Long): WordSummary? = list().firstOrNull { it.wordId == wordId }
+
+    /** Corrects the meaning shown for a word. Empty becomes null (no gloss). */
+    fun updateGloss(wordId: Long, gloss: String?) {
+        val value = gloss?.trim()?.ifEmpty { null }
+        db.execSQL("UPDATE words SET gloss = ? WHERE id = ?", arrayOf(value, wordId.toString()))
+    }
 }

@@ -273,6 +273,19 @@ class AppViewModel @JvmOverloads constructor(
         }
     }
 
+    /** Updates the meaning of the currently opened word (gloss-only edit). */
+    fun updateWordGloss(gloss: String) {
+        val word = _state.value.word ?: return
+        viewModelScope.launch(io) {
+            vocabRepo.updateGloss(word.wordId, gloss)
+            val updated = vocabRepo.find(word.wordId)
+            val q = _state.value.wordQuery
+            val list = vocabRepo.list(q)
+            val hits = dictionaryHits(q)
+            _state.update { it.copy(word = updated, words = list, dictionaryHits = hits) }
+        }
+    }
+
     /**
      * Opens a review session for one word. Due cards first; if nothing is due,
      * the detail screen offers practice ahead and this honours that choice.

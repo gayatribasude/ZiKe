@@ -128,4 +128,15 @@ class VocabularyRepositoryTest {
         assertEquals(1, word.dueCount(now)) // produce only
         assertEquals(now, word.nextDue) // the untouched produce card is due now
     }
+
+    @Test
+    fun `updates a word gloss`() {
+        val id = wordId("学生")
+
+        vocab.updateGloss(id, "learner")
+        assertEquals("learner", vocab.find(id)?.gloss)
+
+        vocab.updateGloss(id, "  ")
+        assertNull(vocab.find(id)?.gloss)
+    }
 }

@@ -22,6 +22,9 @@ Legend: `[x]` done · `[ ]` next · `[~]` in progress
 - [x] T3.9 Add by meaning: typing an English word in the browser searches the
       bundled dictionary and lets the learner add a word (read/listen/produce
       cards) directly to the collection.
+- [x] T3.10 Edit word meaning (gloss) from the word detail screen, so wrong or
+      missing meanings can be corrected without changing the word identity or
+      its scheduling history.
 
 ## M4 — Audio
 

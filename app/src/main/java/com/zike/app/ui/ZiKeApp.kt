@@ -99,6 +99,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     state = state,
                     onPractice = vm::practiceWord,
                     onBack = { vm.go(Screen.WORDS) },
+                    onSaveGloss = vm::updateWordGloss,
                 )
 
                 Screen.SETTINGS -> SettingsScreen(

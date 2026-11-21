@@ -336,6 +336,31 @@ class AppViewModelTest {
         assertEquals(beforeWords, vm.state.value.wordCount)
         assertEquals(beforeDue, vm.state.value.dueCount)
     }
+
+    @Test
+    fun `editing a word meaning updates the opened word and the list`() {
+        vm.importNow(lecture, title = "第三课")
+        val wordId = Db.get(app).rawQuery(
+            "SELECT id FROM words WHERE hanzi = '银行'",
+            null,
+        ).use { c ->
+            c.moveToFirst()
+            c.getLong(0)
+        }
+
+        vm.openWord(wordId)
+        assertEquals("bank", vm.state.value.word?.gloss)
+
+        vm.updateWordGloss("a financial institution")
+
+        assertEquals("a financial institution", vm.state.value.word?.gloss)
+        vm.go(Screen.WORDS)
+        assertTrue(
+            vm.state.value.words.any {
+                it.hanzi == "银行" && it.gloss == "a financial institution"
+            },
+        )
+    }
 }
 
 private class RecordingSpeech : Speech {
