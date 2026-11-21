@@ -70,6 +70,17 @@ class DictStoreTest {
     }
 
     @Test
+    fun `searches dictionary glosses by English meaning`() {
+        store.replaceAll(sample.asSequence())
+
+        assertEquals(listOf("银行"), store.searchGloss("bank").map { it.simp })
+        assertEquals(listOf("银行"), store.searchGloss("BANK").map { it.simp })
+        assertEquals(listOf("行"), store.searchGloss("walk").map { it.simp })
+        assertTrue(store.searchGloss("b").isEmpty())
+        assertTrue(store.searchGloss("zzzz").isEmpty())
+    }
+
+    @Test
     fun `words are unique per hanzi and reading`() {
         val db = helper.writableDatabase
         db.execSQL(

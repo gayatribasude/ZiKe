@@ -19,6 +19,9 @@ Legend: `[x]` done · `[ ]` next · `[~]` in progress
       with "Review due" / "Practice ahead" that opens a one-word session. This
       answers "words exist but nothing is due" — the library is visible even
       when the scheduler is quiet.
+- [x] T3.9 Add by meaning: typing an English word in the browser searches the
+      bundled dictionary and lets the learner add a word (read/listen/produce
+      cards) directly to the collection.
 
 ## M4 — Audio
 

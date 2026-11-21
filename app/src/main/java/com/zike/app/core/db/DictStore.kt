@@ -26,6 +26,40 @@ class DictStore(private val db: SQLiteDatabase) {
         }
 
     /**
+     * English-first lookup: find dictionary entries whose gloss contains [query].
+     * Used when the learner types a meaning to add a word they heard in class.
+     * Results are ranked so entries where [query] is a primary sense come first.
+     */
+    fun searchGloss(query: String, limit: Int = 40): List<DictEntry> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        val pattern = "%$q%"
+        return db.rawQuery(
+            """
+            SELECT simp, pinyin_num, glosses FROM dict_cedict
+            WHERE glosses LIKE ? COLLATE NOCASE
+            ORDER BY
+              CASE
+                WHEN glosses = ? COLLATE NOCASE THEN 0
+                WHEN glosses LIKE ? COLLATE NOCASE THEN 1
+                WHEN glosses LIKE ? COLLATE NOCASE THEN 2
+                WHEN glosses LIKE ? COLLATE NOCASE THEN 3
+                ELSE 4
+              END,
+              length(glosses), simp
+            LIMIT ?
+            """.trimIndent(),
+            arrayOf(pattern, q, "$q/%", "%/$q/%", "%/$q", limit.toString()),
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    add(DictEntry(c.getString(0), c.getString(1), c.getString(2)))
+                }
+            }
+        }
+    }
+
+    /**
      * Bulk load. One transaction and one prepared statement — 125k rows land in
      * a couple of seconds on device, instead of minutes of per-row commits.
      */

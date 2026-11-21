@@ -308,6 +308,34 @@ class AppViewModelTest {
         assertTrue(vm.state.value.pending.isEmpty())
         assertEquals(1, vm.state.value.wordCount)
     }
+
+    @Test
+    fun `typing an English word offers dictionary matches that can be added`() {
+        vm.searchWords("bank")
+
+        val hit = vm.state.value.dictionaryHits.firstOrNull {
+            it.entry.simp == "银行" && it.entry.pinyinNum == "yin2 hang2"
+        }
+        assertNotNull(hit)
+        assertFalse(hit!!.alreadyAdded)
+
+        vm.addDictionaryWord(hit.entry)
+
+        assertEquals(1, vm.state.value.wordCount)
+        assertEquals(3, vm.state.value.dueCount)
+        assertTrue(vm.state.value.words.any { it.hanzi == "银行" })
+        assertTrue(
+            vm.state.value.dictionaryHits.first {
+                it.entry.simp == "银行" && it.entry.pinyinNum == "yin2 hang2"
+            }.alreadyAdded,
+        )
+
+        val beforeWords = vm.state.value.wordCount
+        val beforeDue = vm.state.value.dueCount
+        vm.addDictionaryWord(hit.entry)
+        assertEquals(beforeWords, vm.state.value.wordCount)
+        assertEquals(beforeDue, vm.state.value.dueCount)
+    }
 }
 
 private class RecordingSpeech : Speech {

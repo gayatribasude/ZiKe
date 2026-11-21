@@ -6,8 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.zike.app.core.audio.AndroidSpeech
 import com.zike.app.core.audio.AudioStore
 import com.zike.app.core.audio.Speech
+import android.content.ContentValues
 import com.zike.app.core.db.Db
 import com.zike.app.core.db.DictStore
+import com.zike.app.core.dict.DictEntry
+import com.zike.app.core.dict.DictMatcher
 import com.zike.app.core.dict.Dictionary
 import com.zike.app.core.ingest.CommitResult
 import com.zike.app.core.ingest.FixOutcome
@@ -20,6 +23,8 @@ import com.zike.app.core.ingest.PendingRow
 import com.zike.app.core.ingest.Pipeline
 import com.zike.app.core.ingest.Validator
 import com.zike.app.core.ingest.WordStatus
+import com.zike.app.core.pinyin.Pinyin
+import com.zike.app.core.pinyin.PinyinForms
 import com.zike.app.core.produce.ProduceCheck
 import com.zike.app.core.produce.ProduceVerdict
 import com.zike.app.core.srs.Rating
@@ -39,6 +44,13 @@ import java.time.Instant
 
 enum class Screen { HOME, PASTE, REVIEW, RETIRED, FIX, WORDS, WORD }
 
+/** One dictionary entry offered for manual add from an English/meaning search. */
+data class DictionaryHit(
+    val entry: DictEntry,
+    val displayGloss: String,
+    val alreadyAdded: Boolean,
+)
+
 data class UiState(
     val ready: Boolean = false,
     val screen: Screen = Screen.HOME,
@@ -53,6 +65,8 @@ data class UiState(
     /** Vocabulary browser: list, search text and the opened word. */
     val words: List<WordSummary> = emptyList(),
     val wordQuery: String = "",
+    /** Dictionary matches for the current query, so English words can be added. */
+    val dictionaryHits: List<DictionaryHit> = emptyList(),
     val word: WordSummary? = null,
     val preview: IngestPreview? = null,
     val lastImport: CommitResult? = null,
@@ -160,8 +174,10 @@ class AppViewModel @JvmOverloads constructor(
             Screen.REVIEW -> startReview()
             Screen.PASTE -> _state.update { it.copy(lastImport = null, preview = null) }
             Screen.WORDS -> viewModelScope.launch(io) {
-                val list = vocabRepo.list(_state.value.wordQuery)
-                _state.update { it.copy(words = list) }
+                val q = _state.value.wordQuery
+                val list = vocabRepo.list(q)
+                val hits = dictionaryHits(q)
+                _state.update { it.copy(words = list, dictionaryHits = hits) }
             }
             Screen.WORD -> Unit // opened through openWord(wordId)
         }
@@ -172,7 +188,58 @@ class AppViewModel @JvmOverloads constructor(
         _state.update { it.copy(wordQuery = query) }
         viewModelScope.launch(io) {
             val list = vocabRepo.list(query)
-            _state.update { if (it.wordQuery == query) it.copy(words = list) else it }
+            val hits = dictionaryHits(query)
+            _state.update {
+                if (it.wordQuery == query) it.copy(words = list, dictionaryHits = hits) else it
+            }
+        }
+    }
+
+    private fun dictionaryHits(query: String): List<DictionaryHit> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        return dictStore.searchGloss(q).map { entry ->
+            DictionaryHit(
+                entry = entry,
+                displayGloss = DictMatcher.primaryGloss(entry.glosses) ?: entry.glosses,
+                alreadyAdded = ingestRepo.findWord(entry.simp, entry.pinyinNum) != null,
+            )
+        }
+    }
+
+    /** Add a dictionary entry to the learner's collection and create its cards. */
+    fun addDictionaryWord(entry: DictEntry) {
+        viewModelScope.launch(io) {
+            val existing = ingestRepo.findWord(entry.simp, entry.pinyinNum)
+            val wordId = if (existing != null) {
+                existing
+            } else {
+                val canon = Pinyin.canon(entry.pinyinNum)
+                val forms = PinyinForms(
+                    display = Pinyin.marksFromNumbers(canon),
+                    plain = canon.replace(Regex("[0-5]"), "").replace(" ", ""),
+                    num = canon,
+                )
+                val gloss = DictMatcher.primaryGloss(entry.glosses) ?: entry.glosses
+                db.insertOrThrow("words", null, ContentValues().apply {
+                    put("hanzi", entry.simp)
+                    put("pinyin", forms.display)
+                    put("pinyin_plain", forms.plain)
+                    put("pinyin_num", forms.num)
+                    put("gloss", gloss)
+                    put("status", "ok")
+                    put("origin", "manual")
+                    put("created_at", Instant.now().toString())
+                })
+            }
+
+            IMPORT_SKILLS.forEach { srsRepo.createCards(it, listOf(wordId)) }
+
+            val q = _state.value.wordQuery
+            val list = vocabRepo.list(q)
+            val hits = dictionaryHits(q)
+            refresh()
+            _state.update { it.copy(words = list, dictionaryHits = hits) }
         }
     }
 

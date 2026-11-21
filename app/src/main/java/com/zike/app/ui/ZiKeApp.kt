@@ -85,6 +85,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     state = state,
                     onSearch = vm::searchWords,
                     onOpen = vm::openWord,
+                    onAdd = vm::addDictionaryWord,
                     onBack = { vm.go(Screen.HOME) },
                 )
 
