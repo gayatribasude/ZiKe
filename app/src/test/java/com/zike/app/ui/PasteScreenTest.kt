@@ -133,6 +133,40 @@ class PasteScreenTest {
     }
 
     @Test
+    fun `a long paste never pushes the actions off screen`() {
+        compose.setContent {
+            ZiKeTheme { PasteScreen(UiState(), onPreview = {}, onImport = {}, onBack = {}) }
+        }
+
+        val many = (1..120).joinToString("\n") { "$it. juede$it - to think $it" }
+        compose.onNode(hasSetTextAction()).performTextInput(many)
+
+        compose.onNodeWithText("Import").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithText("Preview").assertIsDisplayed()
+        compose.onNodeWithText("Back").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a long preview list scrolls without moving the actions`() {
+        val words = (1..40).map { bank.copy(hanzi = "银行$it") }
+        val big = IngestPreview(
+            totalCandidates = words.size,
+            items = words,
+            duplicatesMerged = 0,
+            rejected = 0,
+            limits = Limits(),
+        )
+        compose.setContent {
+            ZiKeTheme { PasteScreen(UiState(preview = big), onPreview = {}, onImport = {}, onBack = {}) }
+        }
+
+        compose.onNodeWithText("Import").assertIsDisplayed()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("银行40"))
+        compose.onNodeWithText("银行40").assertIsDisplayed()
+        compose.onNodeWithText("Import").assertIsDisplayed()
+    }
+
+    @Test
     fun `errors are surfaced verbatim`() {
         val message = "Paste produced 501 word rows; the limit is 500."
         compose.setContent {

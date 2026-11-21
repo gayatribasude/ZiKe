@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zike.app.core.produce.ProduceVerdict
@@ -210,6 +211,19 @@ class ReviewScreenTest {
             verdict = ProduceVerdict.WRONG,
         )
         compose.onNodeWithText("Not quite. The answer is below.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a long gloss can be scrolled down to the check and reveal controls`() {
+        show(
+            card = card.copy(
+                skill = "produce",
+                gloss = "a deliberately long dictionary gloss ".repeat(12),
+            ),
+        )
+
+        compose.onNodeWithText("Check").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Show answer").performScrollTo().assertIsDisplayed()
     }
 
     @Test

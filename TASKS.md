@@ -53,4 +53,6 @@ Legend: `[x]` done · `[ ]` next · `[~]` in progress
 
 - Never truncate: throw a typed error with the limit in the message.
 - Every feature lands with tests against the real schema/dictionary.
+- A long paste, preview or gloss must never push actions off-screen:
+  inputs are height-capped and their screens scroll.
 - Keep the APK under ~20 MB and the build under 1.5 GB.

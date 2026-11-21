@@ -15,11 +15,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,10 +41,17 @@ fun PasteScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Paste notes", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Paste notes", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onBack) { Text("Back") }
+        }
         Text(
             "Markdown tables, tab-separated rows, hanzi lines, or `pinyin - meaning` " +
                 "(juede - to think). Pinyin is optional when hanzi is present.",
@@ -50,24 +59,26 @@ fun PasteScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        // Actions sit above the box: a long paste must never push them below
+        // the fold, because Import is the thing the learner came here to press.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { onImport(text) },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.weight(1f),
+            ) { Text("Import") }
+            OutlinedButton(onClick = { onPreview(text) }) { Text("Preview") }
+        }
+
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 160.dp),
+                .heightIn(min = 120.dp, max = 220.dp),
             label = { Text("Lecture text") },
             placeholder = { Text("| 银行 | yínháng | bank |") },
         )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onPreview(text) }) { Text("Preview") }
-            Button(
-                onClick = { onImport(text) },
-                enabled = text.isNotBlank(),
-            ) { Text("Import") }
-            OutlinedButton(onClick = onBack) { Text("Back") }
-        }
 
         state.error?.let { message ->
             Card(Modifier.fillMaxWidth()) {
@@ -120,7 +131,9 @@ fun PasteScreen(
             }
 
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(preview.items) { word -> WordRow(word) }
