@@ -11,6 +11,28 @@ import com.zike.app.core.pinyin.PinyinGenerator
 /** Outcome ladder, ordered by severity — `worseOf` relies on the ordinal. */
 enum class WordStatus { OK, FIXED, UNVERIFIED, NEEDS_REVIEW, REJECTED }
 
+/**
+ * The three statuses the `words` table can hold. Questions (needs review,
+ * rejected) never become rows, so they map to null.
+ */
+fun WordStatus.dbValue(): String? = when (this) {
+    WordStatus.OK -> "ok"
+    WordStatus.FIXED -> "fixed"
+    WordStatus.UNVERIFIED -> "unverified"
+    WordStatus.NEEDS_REVIEW, WordStatus.REJECTED -> null
+}
+
+/** One short sentence per issue, shared by the fix shelf and its errors. */
+fun Issue.humanName(): String = when (this) {
+    Issue.TONE_DIFFERS -> "tones were corrected"
+    Issue.PINYIN_MISMATCH -> "pinyin doesn't match the characters"
+    Issue.UNKNOWN_WORD -> "not in the dictionary"
+    Issue.GENERATED_PINYIN -> "reading was generated"
+    Issue.MULTIPLE_READINGS -> "more than one reading"
+    Issue.MISSING_GLOSS -> "no meaning"
+    Issue.NO_HANZI -> "no hanzi"
+}
+
 enum class Issue {
     /** Typed pinyin matched the word tonelessly — tones were corrected. */
     TONE_DIFFERS,

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.zike.app.core.srs.Rating
 import com.zike.app.ui.theme.ZiKeTheme
 import org.junit.Assert.assertEquals
@@ -27,10 +28,18 @@ class HomeScreenTest {
         onPaste: () -> Unit = {},
         onReview: () -> Unit = {},
         onRetired: () -> Unit = {},
+        onFix: () -> Unit = {},
     ) {
         compose.setContent {
             ZiKeTheme {
-                HomeScreen(state, onPaste, onReview, onRetired, onDismissImport = {})
+                HomeScreen(
+                    state,
+                    onPaste,
+                    onReview,
+                    onRetired,
+                    onDismissImport = {},
+                    onFix = onFix,
+                )
             }
         }
     }
@@ -83,5 +92,41 @@ class HomeScreenTest {
         )
         compose.onNodeWithText("Imported").assertIsDisplayed()
         compose.onNodeWithText("5 new · 1 known · 5 cards created · 1 need review").assertIsDisplayed()
+    }
+
+    @Test
+    fun `rows needing review are one tap from home`() {
+        var fixed = false
+        setHome(state = UiState(ready = true, pendingCount = 2), onFix = { fixed = true })
+
+        compose.onNodeWithText("2 rows need review").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("2 rows need review").performClick()
+
+        assertEquals(true, fixed)
+    }
+
+    @Test
+    fun `the import summary offers the fix shelf when rows were skipped`() {
+        var fixed = false
+        setHome(
+            state = UiState(
+                ready = true,
+                pendingCount = 1,
+                lastImport = com.zike.app.core.ingest.CommitResult(
+                    sourceId = 1,
+                    lessonId = 1,
+                    insertedWords = 3,
+                    updatedWords = 0,
+                    occurrences = 3,
+                    cardsCreated = 3,
+                    skipped = 1,
+                ),
+            ),
+            onFix = { fixed = true },
+        )
+
+        compose.onNodeWithText("Fix them").performScrollTo().performClick()
+
+        assertEquals(true, fixed)
     }
 }

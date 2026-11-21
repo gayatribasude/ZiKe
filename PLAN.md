@@ -16,7 +16,9 @@ reference only. Where the two disagree, this file and the shipped code win.
 - **Audio is synthesised from hanzi, never from pinyin.** A pinyin typo can
   never leak into what the learner hears.
 - **Bulk limits throw typed errors.** Nothing is silently truncated.
-- **`needs_review` rows are questions, not words.** They are not persisted.
+- **`needs_review` rows are questions, not words.** They are kept in
+  `pending_rows` for the fix shelf, never written to `words` and never
+  scheduled. Fixing one re-runs the same validation as import.
 - **Word identity is `(hanzi, pinyin_num)`.** Repeats merge into evidence.
 - **Notes may be pinyin-only.** `juede - to think` has no characters, so it
   gets no `read`/`listen` card; the meaning → pinyin `produce` card is still
@@ -47,7 +49,7 @@ GC, two workers, in-process Kotlin. Measured peak ≈ 771 MB.
 ## Status
 
 - M1 pinyin + dictionary — done
-- M2 ingestion (parse, validate, limits, dedupe) — done
+- M2 ingestion (parse, validate, limits, dedupe, needs-review shelf) — done
 - M3 review loop (FSRS, retirement, screens) — done
 - M3 audio (`listen` cards, Android TTS cache) — done
 - M5 `produce` (English prompt → typed pinyin → hanzi) — done

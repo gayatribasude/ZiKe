@@ -248,6 +248,66 @@ class AppViewModelTest {
         assertTrue(vm.state.value.error!!.contains("limit is 40000"))
         assertNull(vm.state.value.preview)
     }
+
+    private val mixedNotes = """
+        | 行 | xue2 sheng5 | row |
+        | 银行 | yínháng | bank |
+    """.trimIndent()
+
+    @Test
+    fun `needs-review rows wait on the shelf, then become cards once fixed`() {
+        vm.importNow(mixedNotes, title = "第一课")
+
+        assertEquals(1, vm.state.value.wordCount)
+        assertEquals(1, vm.state.value.pendingCount)
+        assertEquals(3, vm.state.value.dueCount)
+
+        vm.go(Screen.FIX)
+        val row = vm.state.value.pending.single()
+        assertEquals("行", row.hanzi)
+
+        vm.fixPending(row, "行", "hang2", "row")
+
+        assertEquals(0, vm.state.value.pendingCount)
+        assertEquals(2, vm.state.value.wordCount)
+        assertEquals(6, vm.state.value.dueCount)
+        assertNull(vm.state.value.pendingErrors[row.id])
+    }
+
+    @Test
+    fun `an ambiguous fix stays on the shelf with a reason`() {
+        vm.importNow(mixedNotes, title = "第一课")
+        vm.go(Screen.FIX)
+        val row = vm.state.value.pending.single()
+
+        vm.fixPending(row, "行", "", "row")
+
+        assertEquals(1, vm.state.value.pendingCount)
+        assertEquals(1, vm.state.value.wordCount)
+        assertTrue(vm.state.value.pendingErrors.getValue(row.id).contains("reading"))
+    }
+
+    @Test
+    fun `a paste with only malformed rows points at the shelf`() {
+        vm.importNow("| 行 | xue2 sheng5 | row |", title = "第一课")
+
+        assertEquals(0, vm.state.value.wordCount)
+        assertEquals(1, vm.state.value.pendingCount)
+        assertTrue(vm.state.value.error!!.contains("needs-review shelf"))
+    }
+
+    @Test
+    fun `discarding a malformed row clears the shelf`() {
+        vm.importNow(mixedNotes, title = "第一课")
+        vm.go(Screen.FIX)
+        val row = vm.state.value.pending.single()
+
+        vm.discardPending(row)
+
+        assertEquals(0, vm.state.value.pendingCount)
+        assertTrue(vm.state.value.pending.isEmpty())
+        assertEquals(1, vm.state.value.wordCount)
+    }
 }
 
 private class RecordingSpeech : Speech {

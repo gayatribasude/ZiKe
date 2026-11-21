@@ -35,6 +35,7 @@ fun PasteScreen(
     onPreview: (String) -> Unit,
     onImport: (String) -> Unit,
     onBack: () -> Unit,
+    onFix: () -> Unit = {},
 ) {
     var text by rememberSaveable { mutableStateOf("") }
 
@@ -111,6 +112,17 @@ fun PasteScreen(
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    if (state.pendingCount > 0) {
+                        TextButton(onClick = onFix) {
+                            Text(
+                                if (state.pendingCount == 1) {
+                                    "Fix the row"
+                                } else {
+                                    "Fix ${state.pendingCount} rows"
+                                },
+                            )
+                        }
                     }
                 }
             }

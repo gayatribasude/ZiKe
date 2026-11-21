@@ -34,6 +34,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     onReview = { vm.go(Screen.REVIEW) },
                     onRetired = { vm.go(Screen.RETIRED) },
                     onDismissImport = vm::dismissImport,
+                    onFix = { vm.go(Screen.FIX) },
                 )
 
                 Screen.PASTE -> PasteScreen(
@@ -41,6 +42,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     onPreview = vm::preview,
                     onImport = { text -> vm.importNow(text) },
                     onBack = { vm.go(Screen.HOME) },
+                    onFix = { vm.go(Screen.FIX) },
                 )
 
                 Screen.REVIEW -> ReviewScreen(
@@ -56,6 +58,13 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                 Screen.RETIRED -> RetiredScreen(
                     state = state,
                     onRestore = vm::restore,
+                    onBack = { vm.go(Screen.HOME) },
+                )
+
+                Screen.FIX -> FixScreen(
+                    state = state,
+                    onFix = vm::fixPending,
+                    onDiscard = vm::discardPending,
                     onBack = { vm.go(Screen.HOME) },
                 )
             }

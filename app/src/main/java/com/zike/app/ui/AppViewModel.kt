@@ -10,11 +10,15 @@ import com.zike.app.core.db.Db
 import com.zike.app.core.db.DictStore
 import com.zike.app.core.dict.Dictionary
 import com.zike.app.core.ingest.CommitResult
+import com.zike.app.core.ingest.FixOutcome
 import com.zike.app.core.ingest.IngestException
 import com.zike.app.core.ingest.IngestPreview
 import com.zike.app.core.ingest.IngestRepository
 import com.zike.app.core.ingest.Limits
+import com.zike.app.core.ingest.PendingRepository
+import com.zike.app.core.ingest.PendingRow
 import com.zike.app.core.ingest.Pipeline
+import com.zike.app.core.ingest.Validator
 import com.zike.app.core.ingest.WordStatus
 import com.zike.app.core.produce.ProduceCheck
 import com.zike.app.core.produce.ProduceVerdict
@@ -30,7 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
-enum class Screen { HOME, PASTE, REVIEW, RETIRED }
+enum class Screen { HOME, PASTE, REVIEW, RETIRED, FIX }
 
 data class UiState(
     val ready: Boolean = false,
@@ -38,6 +42,11 @@ data class UiState(
     val wordCount: Int = 0,
     val dueCount: Int = 0,
     val retiredCount: Int = 0,
+    /** Malformed rows waiting for a human decision. */
+    val pendingCount: Int = 0,
+    val pending: List<PendingRow> = emptyList(),
+    /** Per-row error from the last fix attempt, keyed by pending row id. */
+    val pendingErrors: Map<Long, String> = emptyMap(),
     val preview: IngestPreview? = null,
     val lastImport: CommitResult? = null,
     val error: String? = null,
@@ -73,6 +82,7 @@ class AppViewModel @JvmOverloads constructor(
     // Deliberately conservative defaults; settings UI can override later.
     private val pipeline = Pipeline(dictionary, Limits(bulk = false))
     private val ingestRepo = IngestRepository(db)
+    private val pendingRepo = PendingRepository(db, Validator(dictionary))
     private val srsRepo = SrsRepository(db)
 
     private val speech: Speech = audio ?: AndroidSpeech(
@@ -113,7 +123,15 @@ class AppViewModel @JvmOverloads constructor(
         val words = ingestRepo.wordCount()
         val due = srsRepo.dueCount()
         val retired = srsRepo.retired().size
-        _state.update { it.copy(wordCount = words, dueCount = due, retiredCount = retired) }
+        val pending = pendingRepo.count()
+        _state.update {
+            it.copy(
+                wordCount = words,
+                dueCount = due,
+                retiredCount = retired,
+                pendingCount = pending,
+            )
+        }
     }
 
     fun go(screen: Screen) {
@@ -124,8 +142,49 @@ class AppViewModel @JvmOverloads constructor(
                 val list = srsRepo.retired()
                 _state.update { it.copy(retired = list) }
             }
+            Screen.FIX -> viewModelScope.launch(io) {
+                val list = pendingRepo.list()
+                _state.update { it.copy(pending = list, pendingErrors = emptyMap()) }
+            }
             Screen.REVIEW -> startReview()
             Screen.PASTE -> _state.update { it.copy(lastImport = null, preview = null) }
+        }
+    }
+
+    /**
+     * Re-validates a corrected row through the same path as import. Only an
+     * `ok`/`fixed`/`unverified` result becomes a word; anything else stays a
+     * question with a message, so the shelf can never smuggle bad data in.
+     */
+    fun fixPending(row: PendingRow, hanzi: String, pinyin: String, gloss: String) {
+        viewModelScope.launch(io) {
+            when (val outcome = pendingRepo.accept(row.id, hanzi, pinyin, gloss)) {
+                is FixOutcome.Added -> {
+                    IMPORT_SKILLS.forEach { srsRepo.createCards(it, listOf(outcome.wordId)) }
+                    val list = pendingRepo.list()
+                    refresh()
+                    _state.update {
+                        it.copy(pending = list, pendingErrors = it.pendingErrors - row.id)
+                    }
+                }
+                is FixOutcome.StillNeedsReview -> _state.update {
+                    it.copy(pendingErrors = it.pendingErrors + (row.id to outcome.message))
+                }
+                is FixOutcome.Invalid -> _state.update {
+                    it.copy(pendingErrors = it.pendingErrors + (row.id to outcome.message))
+                }
+            }
+        }
+    }
+
+    fun discardPending(row: PendingRow) {
+        viewModelScope.launch(io) {
+            pendingRepo.discard(row.id)
+            val list = pendingRepo.list()
+            refresh()
+            _state.update {
+                it.copy(pending = list, pendingErrors = it.pendingErrors - row.id)
+            }
         }
     }
 
@@ -167,10 +226,13 @@ class AppViewModel @JvmOverloads constructor(
                         preview = null,
                         lastImport = result.copy(cardsCreated = created),
                         error = if (created == 0 && !result.alreadyImported) {
-                            if (preview.totalCandidates == 0) {
-                                emptyPasteMessage()
-                            } else {
-                                "No card was created — every row needed review or was already known."
+                            when {
+                                preview.totalCandidates == 0 -> emptyPasteMessage()
+                                result.skipped > 0 ->
+                                    "Nothing imported yet: ${result.skipped} row(s) need review. " +
+                                        "They are on the needs-review shelf — fix or discard them there."
+                                else ->
+                                    "No card was created — every row needed review or was already known."
                             }
                         } else {
                             null

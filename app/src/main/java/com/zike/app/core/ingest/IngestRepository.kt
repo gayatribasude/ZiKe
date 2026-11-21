@@ -80,14 +80,15 @@ class IngestRepository(private val db: SQLiteDatabase) {
             val touched = mutableListOf<Long>()
 
             for (word in preview.items) {
-                val dbStatus = when (word.status) {
-                    WordStatus.OK -> "ok"
-                    WordStatus.FIXED -> "fixed"
-                    WordStatus.UNVERIFIED -> "unverified"
-                    WordStatus.NEEDS_REVIEW, WordStatus.REJECTED -> {
-                        skipped++
-                        continue
+                val dbStatus = word.status.dbValue()
+                if (dbStatus == null) {
+                    skipped++
+                    // A needs-review row is a question, not a word: keep it on
+                    // the fix shelf instead of letting the typo disappear.
+                    if (word.status == WordStatus.NEEDS_REVIEW) {
+                        savePending(word, sourceId, lessonId, now)
                     }
+                    continue
                 }
 
                 val wordId = findWord(word.hanzi, word.forms.num)
@@ -146,6 +147,35 @@ class IngestRepository(private val db: SQLiteDatabase) {
 
     fun wordCount(): Int = db.rawQuery("SELECT COUNT(*) FROM words", null).use { c ->
         c.moveToFirst(); c.getInt(0)
+    }
+
+    /**
+     * Records one malformed row for the fix shelf. `INSERT OR IGNORE` makes a
+     * repeated import of the same lesson idempotent: the human sees one
+     * question per malformed line, not one per import attempt.
+     */
+    private fun savePending(
+        word: ValidatedWord,
+        sourceId: Long,
+        lessonId: Long,
+        now: String,
+    ) {
+        db.insertWithOnConflict(
+            "pending_rows",
+            null,
+            android.content.ContentValues().apply {
+                put("source_id", sourceId)
+                put("lesson_id", lessonId)
+                put("hanzi", word.hanzi)
+                put("pinyin_raw", word.candidate?.pinyinRaw ?: word.forms.num)
+                put("gloss", word.gloss.orEmpty())
+                put("issues", word.issues.joinToString(",") { it.name })
+                put("alternatives", word.alternatives.joinToString(","))
+                put("line_no", word.lines.firstOrNull() ?: word.candidate?.lineNumber ?: 0)
+                put("created_at", now)
+            },
+            android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE,
+        )
     }
 
     fun occurrenceCount(): Int =

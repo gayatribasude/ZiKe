@@ -5,9 +5,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
- * Owns the schema. The DDL lives in `assets/schema/001_init.sql` so the same
- * file can be inspected, diffed and reused by tests — it is the source of
- * truth, not a Kotlin string that drifts from it.
+ * Owns the schema. The DDL lives in `assets/schema/` as numbered SQL files
+ * so the same files can be inspected, diffed and reused by tests — they are
+ * the source of truth, not a Kotlin string that drifts from them.
+ *
+ * Migrations are append-only: index `n` upgrades a database from version `n`
+ * to `n + 1`. A fresh install runs every file in order.
  */
 class ZiKeDb(
     context: Context,
@@ -16,7 +19,11 @@ class ZiKeDb(
 
     companion object {
         const val DB_NAME = "zike.db"
-        const val VERSION = 1
+        const val VERSION = 2
+        val MIGRATIONS = listOf(
+            "schema/001_init.sql",
+            "schema/002_pending_rows.sql",
+        )
         const val SCHEMA_ASSET = "schema/001_init.sql"
     }
 
@@ -27,18 +34,26 @@ class ZiKeDb(
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        val script = appContext.assets.open(SCHEMA_ASSET)
+        MIGRATIONS.forEach { runAsset(db, it) }
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 1 || newVersion > MIGRATIONS.size) {
+            error("no migration path from $oldVersion to $newVersion")
+        }
+        for (index in oldVersion until newVersion) {
+            runAsset(db, MIGRATIONS[index])
+        }
+    }
+
+    private fun runAsset(db: SQLiteDatabase, asset: String) {
+        val script = appContext.assets.open(asset)
             .bufferedReader(Charsets.UTF_8)
             .use { it.readText() }
 
         for (statement in splitStatements(script)) {
             db.execSQL(statement)
         }
-    }
-
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // No released schema yet; migrations will be appended here.
-        error("no migration path from $oldVersion to $newVersion")
     }
 
     /** Strips `--` comments and splits the script into executable statements. */

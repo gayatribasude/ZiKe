@@ -31,6 +31,7 @@ fun HomeScreen(
     onReview: () -> Unit,
     onRetired: () -> Unit,
     onDismissImport: () -> Unit,
+    onFix: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -62,6 +63,20 @@ fun HomeScreen(
             Stat("retired", state.retiredCount, Modifier.weight(1f))
         }
 
+        // Rows the validator refused are questions, not lost data. Keep them
+        // one tap away instead of only in the import summary.
+        if (state.pendingCount > 0) {
+            OutlinedButton(onClick = onFix, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (state.pendingCount == 1) {
+                        "1 row needs review"
+                    } else {
+                        "${state.pendingCount} rows need review"
+                    },
+                )
+            }
+        }
+
         if (state.lastImport != null) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -81,7 +96,12 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    OutlinedButton(onClick = onDismissImport) { Text("Dismiss") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (state.pendingCount > 0) {
+                            OutlinedButton(onClick = onFix) { Text("Fix them") }
+                        }
+                        OutlinedButton(onClick = onDismissImport) { Text("Dismiss") }
+                    }
                 }
             }
         }
