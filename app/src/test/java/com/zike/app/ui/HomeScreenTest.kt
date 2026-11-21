@@ -29,6 +29,7 @@ class HomeScreenTest {
         onReview: () -> Unit = {},
         onRetired: () -> Unit = {},
         onFix: () -> Unit = {},
+        onSettings: () -> Unit = {},
     ) {
         compose.setContent {
             ZiKeTheme {
@@ -39,6 +40,7 @@ class HomeScreenTest {
                     onRetired,
                     onDismissImport = {},
                     onFix = onFix,
+                    onSettings = onSettings,
                 )
             }
         }
@@ -130,5 +132,15 @@ class HomeScreenTest {
         compose.onNodeWithText("Fix them").performScrollTo().performClick()
 
         assertEquals(true, fixed)
+    }
+
+    @Test
+    fun `settings entry is available from home`() {
+        var opened = false
+        setHome(onSettings = { opened = true })
+
+        compose.onNodeWithText("Backup & settings").performScrollTo().performClick()
+
+        assertEquals(true, opened)
     }
 }

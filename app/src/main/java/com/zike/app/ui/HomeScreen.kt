@@ -33,6 +33,7 @@ fun HomeScreen(
     onDismissImport: () -> Unit,
     onFix: () -> Unit = {},
     onWords: () -> Unit = {},
+    onSettings: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -124,6 +125,9 @@ fun HomeScreen(
         }
         OutlinedButton(onClick = onRetired, modifier = Modifier.fillMaxWidth()) {
             Text("Retired shelf (${state.retiredCount})")
+        }
+        OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
+            Text("Backup & settings")
         }
 
         if (!state.ready) {

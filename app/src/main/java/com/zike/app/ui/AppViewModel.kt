@@ -1,12 +1,14 @@
 package com.zike.app.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zike.app.core.audio.AndroidSpeech
 import com.zike.app.core.audio.AudioStore
 import com.zike.app.core.audio.Speech
 import android.content.ContentValues
+import com.zike.app.core.backup.BackupManager
 import com.zike.app.core.db.Db
 import com.zike.app.core.db.DictStore
 import com.zike.app.core.dict.DictEntry
@@ -42,7 +44,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 
-enum class Screen { HOME, PASTE, REVIEW, RETIRED, FIX, WORDS, WORD }
+enum class Screen { HOME, PASTE, REVIEW, RETIRED, FIX, WORDS, WORD, SETTINGS }
 
 /** One dictionary entry offered for manual add from an English/meaning search. */
 data class DictionaryHit(
@@ -79,6 +81,12 @@ data class UiState(
     val reviewed: Int = 0,
     /** Flips false the first time the device cannot speak Chinese. */
     val audioAvailable: Boolean = true,
+    /** Export/import progress and results shown on the Settings screen. */
+    val backupBusy: Boolean = false,
+    val backupMessage: String? = null,
+    val backupIsError: Boolean = false,
+    val pendingRestoreUri: Uri? = null,
+    val restoreNeedsRestart: Boolean = false,
 ) {
     val reviewDone: Boolean get() = screen == Screen.REVIEW && card == null
 }
@@ -106,6 +114,7 @@ class AppViewModel @JvmOverloads constructor(
     private val pendingRepo = PendingRepository(db, Validator(dictionary))
     private val srsRepo = SrsRepository(db)
     private val vocabRepo = VocabularyRepository(db)
+    private val backup = BackupManager(app)
 
     private val speech: Speech = audio ?: AndroidSpeech(
         app,
@@ -180,6 +189,14 @@ class AppViewModel @JvmOverloads constructor(
                 _state.update { it.copy(words = list, dictionaryHits = hits) }
             }
             Screen.WORD -> Unit // opened through openWord(wordId)
+            Screen.SETTINGS -> _state.update {
+                it.copy(
+                    backupBusy = false,
+                    backupMessage = null,
+                    backupIsError = false,
+                    pendingRestoreUri = null,
+                )
+            }
         }
     }
 
@@ -485,6 +502,82 @@ class AppViewModel @JvmOverloads constructor(
             val played = runCatching { speech.play(hanzi) }.getOrDefault(false)
             if (!played) _state.update { it.copy(audioAvailable = false) }
         }
+    }
+
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch(io) {
+            _state.update { it.copy(backupBusy = true, backupMessage = null, backupIsError = false) }
+            try {
+                val resolver = getApplication<Application>().contentResolver
+                val bytes = resolver.openOutputStream(uri)?.use { out -> backup.export(out) }
+                    ?: error("Could not open the destination for writing.")
+                val mb = bytes / 1_000_000.0
+                _state.update {
+                    it.copy(
+                        backupBusy = false,
+                        backupIsError = false,
+                        backupMessage = "Backup saved (${String.format("%.1f", mb)} MB). " +
+                            "Keep this file somewhere safe.",
+                    )
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        backupBusy = false,
+                        backupIsError = true,
+                        backupMessage = e.message ?: "Export failed.",
+                    )
+                }
+            }
+        }
+    }
+
+    /** User picked a file to restore; ask for confirmation before replacing data. */
+    fun requestRestore(uri: Uri) {
+        _state.update { it.copy(pendingRestoreUri = uri, backupMessage = null, backupIsError = false) }
+    }
+
+    fun cancelRestore() {
+        _state.update { it.copy(pendingRestoreUri = null) }
+    }
+
+    fun confirmRestore() {
+        val uri = _state.value.pendingRestoreUri ?: return
+        viewModelScope.launch(io) {
+            _state.update {
+                it.copy(backupBusy = true, backupMessage = null, backupIsError = false, pendingRestoreUri = null)
+            }
+            try {
+                val resolver = getApplication<Application>().contentResolver
+                val result = resolver.openInputStream(uri)?.use { input -> backup.restore(input) }
+                    ?: BackupManager.ImportResult.Invalid("Could not open the selected file.")
+                when (result) {
+                    is BackupManager.ImportResult.Restored -> _state.update {
+                        it.copy(
+                            backupBusy = false,
+                            backupIsError = false,
+                            restoreNeedsRestart = true,
+                            backupMessage = "Backup restored. Restart ZiKe to use it.",
+                        )
+                    }
+                    is BackupManager.ImportResult.Invalid -> _state.update {
+                        it.copy(backupBusy = false, backupIsError = true, backupMessage = result.reason)
+                    }
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        backupBusy = false,
+                        backupIsError = true,
+                        backupMessage = e.message ?: "Restore failed.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissBackupMessage() {
+        _state.update { it.copy(backupMessage = null, backupIsError = false) }
     }
 
     override fun onCleared() {

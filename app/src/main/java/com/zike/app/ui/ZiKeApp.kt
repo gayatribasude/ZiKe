@@ -23,7 +23,12 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
     // System back matches the on-screen Back affordance. Without this the
     // gesture finishes the activity from any sub-screen and dumps the user on
     // the phone launcher. Dismiss an error dialog before leaving the screen.
-    BackHandler(enabled = state.screen != Screen.HOME || state.error != null) {
+    // After a restore the database has been replaced and the process must
+    // restart, so back navigation is disabled.
+    BackHandler(
+        enabled = !state.restoreNeedsRestart &&
+            (state.screen != Screen.HOME || state.error != null),
+    ) {
         if (state.error != null) {
             vm.dismissError()
         } else {
@@ -48,6 +53,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     onDismissImport = vm::dismissImport,
                     onFix = { vm.go(Screen.FIX) },
                     onWords = { vm.go(Screen.WORDS) },
+                    onSettings = { vm.go(Screen.SETTINGS) },
                 )
 
                 Screen.PASTE -> PasteScreen(
@@ -93,6 +99,16 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     state = state,
                     onPractice = vm::practiceWord,
                     onBack = { vm.go(Screen.WORDS) },
+                )
+
+                Screen.SETTINGS -> SettingsScreen(
+                    state = state,
+                    onExport = vm::exportBackup,
+                    onRequestRestore = vm::requestRestore,
+                    onConfirmRestore = vm::confirmRestore,
+                    onCancelRestore = vm::cancelRestore,
+                    onDismissMessage = vm::dismissBackupMessage,
+                    onBack = { vm.go(Screen.HOME) },
                 )
             }
         }

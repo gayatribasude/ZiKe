@@ -46,6 +46,19 @@ export ANDROID_HOME="$HOME/.local/android-sdk"
 Memory is capped for an 8 GB machine (`gradle.properties`): 1.5 GB heap, serial
 GC, two workers, in-process Kotlin. Measured peak ≈ 771 MB.
 
+## Backup (T8.5)
+
+- **Export:** full, consistent SQLite snapshot of `zike.db` saved via SAF
+  (CreateDocument). Restores vocabulary, cards/scheduling/reviews, pending rows,
+  sources/lessons and settings. Reference data (`dict_cedict`) is included so a
+  restore is self-contained.
+- **Import:** user-selected file is validated (SQLite integrity, expected schema,
+  `user_version` <= current). Restore **replaces** the local database after an
+  explicit warning; the app restarts/reloads to bind the restored data. A backup
+  from an older app version is migrated forward by the normal schema migrations.
+- **Out of scope for now:** merging backups, exporting TTS cache (regenerable).
+  Future user recordings (M7) must be included once they exist.
+
 ## Status
 
 - M1 pinyin + dictionary — done
@@ -54,6 +67,7 @@ GC, two workers, in-process Kotlin. Measured peak ≈ 771 MB.
 - M3 review loop (FSRS, retirement, screens) — done
 - M3 audio (`listen` cards, Android TTS cache) — done
 - M5 `produce` (English prompt → typed pinyin → hanzi) — done
+- Backup/export (SAF snapshot, replace restore) — done
 - Next: handwriting canvas, speech recording
 
 ## Audio

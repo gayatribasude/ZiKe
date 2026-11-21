@@ -59,6 +59,16 @@ Legend: `[x]` done · `[ ]` next · `[~]` in progress
 - [ ] T8.2 Daily new-card cap
 - [ ] T8.3 Notion sync (optional; paste already works)
 - [ ] T8.4 HSK chapter vocabulary source (deferred, see web prototype B1)
+- [x] T8.5 Backup/export (full DB snapshot via SAF)
+  - [x] Export: checkpointed/consistent DB copy written to a user-chosen file
+        (CreateDocument). Includes words, cards/reviews/scheduling, pending,
+        sources/lessons, settings — full progress restore.
+  - [x] Import: validate backup (SQLite integrity, app DB, version <= current),
+        warn that restore replaces all current data, replace DB, prompt restart.
+        Older backups migrate forward on open.
+  - [x] UI: Settings screen entry from Home; export/import actions with
+        clear status and errors. TTS cache is regenerable (not required in
+        backup contract).
 
 ## Guardrails
 
