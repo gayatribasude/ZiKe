@@ -1,5 +1,6 @@
 package com.zike.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun ZiKeApp(state: UiState, vm: AppViewModel) {
+    // System back matches the on-screen Back affordance. Without this the
+    // gesture finishes the activity from any sub-screen and dumps the user on
+    // the phone launcher. Dismiss an error dialog before leaving the screen.
+    BackHandler(enabled = state.screen != Screen.HOME || state.error != null) {
+        if (state.error != null) {
+            vm.dismissError()
+        } else {
+            vm.go(if (state.screen == Screen.WORD) Screen.WORDS else Screen.HOME)
+        }
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // Edge-to-edge is on, so content must stay clear of the status bar,
         // navigation bar and keyboard. The Surface still paints underneath.

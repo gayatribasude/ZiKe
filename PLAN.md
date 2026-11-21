@@ -50,6 +50,7 @@ GC, two workers, in-process Kotlin. Measured peak ≈ 771 MB.
 
 - M1 pinyin + dictionary — done
 - M2 ingestion (parse, validate, limits, dedupe, needs-review shelf) — done
+- Browse library (word list + detail) — done; see `T3.8` in TASKS
 - M3 review loop (FSRS, retirement, screens) — done
 - M3 audio (`listen` cards, Android TTS cache) — done
 - M5 `produce` (English prompt → typed pinyin → hanzi) — done

@@ -14,6 +14,11 @@ Legend: `[x]` done · `[ ]` next · `[~]` in progress
 - [x] T3.7 Needs-review shelf (`pending_rows`): malformed rows are kept as
       questions, corrected through validation, or discarded; version-1
       databases migrate in place
+- [x] T3.8 Word browser: searchable list of imported words and a detail view
+      showing each skill's scheduling state (due/new/reps/lapses/stability),
+      with "Review due" / "Practice ahead" that opens a one-word session. This
+      answers "words exist but nothing is due" — the library is visible even
+      when the scheduler is quiet.
 
 ## M4 — Audio
 
