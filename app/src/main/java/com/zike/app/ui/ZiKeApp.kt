@@ -100,6 +100,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
                     onPractice = vm::practiceWord,
                     onBack = { vm.go(Screen.WORDS) },
                     onSaveGloss = vm::updateWordGloss,
+                    onEditWord = vm::editWord,
                 )
 
                 Screen.SETTINGS -> SettingsScreen(
@@ -121,7 +122,7 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
             confirmButton = {
                 TextButton(onClick = vm::dismissError) { Text("OK") }
             },
-            title = { Text("Not imported") },
+            title = { Text("Notice") },
             text = { Text(message) },
             modifier = Modifier.padding(16.dp),
         )

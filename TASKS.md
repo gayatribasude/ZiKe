@@ -25,6 +25,9 @@ Legend: `[x]` done · `[ ]` next · `[~]` in progress
 - [x] T3.10 Edit word meaning (gloss) from the word detail screen, so wrong or
       missing meanings can be corrected without changing the word identity or
       its scheduling history.
+- [x] T3.11 Edit imported word hanzi/pinyin/meaning from word detail. Identity
+      is `(hanzi, pinyin_num)`; edits that land on an existing word merge cards,
+      reviews and occurrences safely instead of creating duplicates.
 
 ## M4 — Audio
 

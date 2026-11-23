@@ -29,10 +29,12 @@ import com.zike.app.core.pinyin.Pinyin
 import com.zike.app.core.pinyin.PinyinForms
 import com.zike.app.core.produce.ProduceCheck
 import com.zike.app.core.produce.ProduceVerdict
+import com.zike.app.core.srs.EditWordResult
 import com.zike.app.core.srs.Rating
 import com.zike.app.core.srs.ReviewCard
 import com.zike.app.core.srs.SrsRepository
 import com.zike.app.core.srs.VocabularyRepository
+import com.zike.app.core.srs.WordEditor
 import com.zike.app.core.srs.WordSummary
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -283,6 +285,36 @@ class AppViewModel @JvmOverloads constructor(
             val list = vocabRepo.list(q)
             val hits = dictionaryHits(q)
             _state.update { it.copy(word = updated, words = list, dictionaryHits = hits) }
+        }
+    }
+
+    /** Edits the currently opened word's hanzi/pinyin/meaning, merging safely if needed. */
+    fun editWord(hanzi: String, pinyin: String, gloss: String) {
+        val word = _state.value.word ?: return
+        viewModelScope.launch(io) {
+            when (val result = WordEditor(db).edit(word.wordId, hanzi, pinyin, gloss)) {
+                is EditWordResult.Saved -> {
+                    val updated = vocabRepo.find(result.wordId)
+                    val q = _state.value.wordQuery
+                    val list = vocabRepo.list(q)
+                    val hits = dictionaryHits(q)
+                    refresh()
+                    _state.update {
+                        it.copy(
+                            word = updated,
+                            words = list,
+                            dictionaryHits = hits,
+                            error = null,
+                        )
+                    }
+                    if (result.merged) {
+                        _state.update {
+                            it.copy(error = "Saved and merged into the existing word with that reading.")
+                        }
+                    }
+                }
+                is EditWordResult.Invalid -> _state.update { it.copy(error = result.message) }
+            }
         }
     }
 

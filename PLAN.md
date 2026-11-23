@@ -69,6 +69,7 @@ GC, two workers, in-process Kotlin. Measured peak ≈ 771 MB.
 - M5 `produce` (English prompt → typed pinyin → hanzi) — done
 - Backup/export (SAF snapshot, replace restore) — done
 - Word meaning (gloss) editing from detail — done
+- Word hanzi/pinyin/meaning editing with safe merge — done
 - Next: handwriting canvas, speech recording
 
 ## Audio

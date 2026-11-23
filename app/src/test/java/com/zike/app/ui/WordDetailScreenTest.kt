@@ -48,7 +48,7 @@ class WordDetailScreenTest {
 
     private fun setScreen(
         word: WordSummary = word(),
-        onSaveGloss: (String) -> Unit = {},
+        onEditWord: (String, String, String) -> Unit = { _, _, _ -> },
     ) {
         compose.setContent {
             ZiKeTheme {
@@ -56,38 +56,42 @@ class WordDetailScreenTest {
                     state = UiState(word = word),
                     onPractice = {},
                     onBack = {},
-                    onSaveGloss = onSaveGloss,
+                    onEditWord = onEditWord,
                 )
             }
         }
     }
 
     @Test
-    fun `editing meaning saves the new gloss`() {
-        var saved: String? = null
-        setScreen(onSaveGloss = { saved = it })
+    fun `editing word saves hanzi pinyin and meaning`() {
+        var saved: Triple<String, String, String>? = null
+        setScreen(onEditWord = { h, p, g -> saved = Triple(h, p, g) })
 
-        compose.onNodeWithText("Edit meaning").performClick()
+        compose.onNodeWithText("Edit word").performClick()
+        compose.onNodeWithText("Hanzi (leave empty for pinyin-only)").performTextClearance()
+        compose.onNodeWithText("Hanzi (leave empty for pinyin-only)").performTextInput("华人")
+        compose.onNodeWithText("Pinyin").performTextClearance()
+        compose.onNodeWithText("Pinyin").performTextInput("huaren")
         compose.onNodeWithText("Meaning").performTextClearance()
-        compose.onNodeWithText("Meaning").performTextInput("learner")
+        compose.onNodeWithText("Meaning").performTextInput("ethnic Chinese person")
         compose.onNodeWithText("Save").performClick()
 
-        assertEquals("learner", saved)
-        compose.onNodeWithText("Edit meaning").assertIsDisplayed()
+        assertEquals(Triple("华人", "huaren", "ethnic Chinese person"), saved)
+        compose.onNodeWithText("Edit word").assertIsDisplayed()
     }
 
     @Test
-    fun `cancel discards changes`() {
-        var saved: String? = null
-        setScreen(onSaveGloss = { saved = it })
+    fun `cancel discards word edits`() {
+        var saved: Triple<String, String, String>? = null
+        setScreen(onEditWord = { h, p, g -> saved = Triple(h, p, g) })
 
-        compose.onNodeWithText("Edit meaning").performClick()
+        compose.onNodeWithText("Edit word").performClick()
         compose.onNodeWithText("Meaning").performTextClearance()
         compose.onNodeWithText("Meaning").performTextInput("learner")
         compose.onNodeWithText("Cancel").performClick()
 
         assertEquals(null, saved)
-        compose.onNodeWithText("Edit meaning").assertIsDisplayed()
+        compose.onNodeWithText("Edit word").assertIsDisplayed()
     }
 
     @Test
@@ -95,6 +99,6 @@ class WordDetailScreenTest {
         setScreen(word = word(gloss = null))
 
         compose.onNodeWithText("No meaning yet").assertIsDisplayed()
-        compose.onNodeWithText("Edit meaning").assertIsDisplayed()
+        compose.onNodeWithText("Edit word").assertIsDisplayed()
     }
 }

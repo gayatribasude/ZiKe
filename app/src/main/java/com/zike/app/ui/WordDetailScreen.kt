@@ -43,6 +43,7 @@ fun WordDetailScreen(
     onPractice: () -> Unit,
     onBack: () -> Unit,
     onSaveGloss: (String) -> Unit = {},
+    onEditWord: (String, String, String) -> Unit = { _, _, _ -> },
     now: Instant = Instant.now(),
 ) {
     Column(
@@ -74,9 +75,26 @@ fun WordDetailScreen(
         Spacer(Modifier.height(8.dp))
         Headword(word)
 
-        var editingGloss by remember(word.wordId) { mutableStateOf(false) }
+        var editing by remember(word.wordId) { mutableStateOf(false) }
+        var hanziDraft by remember(word.wordId) { mutableStateOf(word.hanzi) }
+        var pinyinDraft by remember(word.wordId) { mutableStateOf(word.pinyin) }
         var glossDraft by remember(word.wordId) { mutableStateOf(word.gloss.orEmpty()) }
-        if (editingGloss) {
+
+        if (editing) {
+            OutlinedTextField(
+                value = hanziDraft,
+                onValueChange = { hanziDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Hanzi (leave empty for pinyin-only)") },
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = pinyinDraft,
+                onValueChange = { pinyinDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Pinyin") },
+                singleLine = true,
+            )
             OutlinedTextField(
                 value = glossDraft,
                 onValueChange = { glossDraft = it },
@@ -87,28 +105,28 @@ fun WordDetailScreen(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    onSaveGloss(glossDraft)
-                    editingGloss = false
+                    onEditWord(hanziDraft, pinyinDraft, glossDraft)
+                    editing = false
                 }) { Text("Save") }
                 OutlinedButton(onClick = {
+                    hanziDraft = word.hanzi
+                    pinyinDraft = word.pinyin
                     glossDraft = word.gloss.orEmpty()
-                    editingGloss = false
+                    editing = false
                 }) { Text("Cancel") }
             }
         } else {
             Text(
                 word.gloss?.ifBlank { null } ?: "No meaning yet",
                 fontSize = 18.sp,
-                color = if (word.gloss.isNullOrBlank()) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = {
+                hanziDraft = word.hanzi
+                pinyinDraft = word.pinyin
                 glossDraft = word.gloss.orEmpty()
-                editingGloss = true
-            }) { Text("Edit meaning") }
+                editing = true
+            }) { Text("Edit word") }
         }
 
         Text(
