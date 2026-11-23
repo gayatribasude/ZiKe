@@ -20,8 +20,16 @@ sealed class EditWordResult {
  */
 class WordEditor(private val db: SQLiteDatabase) {
 
-    fun edit(wordId: Long, hanziInput: String, pinyinInput: String, glossInput: String): EditWordResult {
-        val current = readWord(wordId) ?: return EditWordResult.Invalid("That word no longer exists.")
+    data class EditPlan(
+        val wordId: Long,
+        val hanzi: String,
+        val forms: PinyinForms,
+        val gloss: String?,
+        val mergeTargetId: Long?,
+    )
+
+    fun plan(wordId: Long, hanziInput: String, pinyinInput: String, glossInput: String): Result<EditPlan> {
+        val current = readWord(wordId) ?: return Result.failure(IllegalArgumentException("That word no longer exists."))
         val gloss = glossInput.trim().ifEmpty { null }
 
         val hanzi = hanziInput.trim()
@@ -34,10 +42,9 @@ class WordEditor(private val db: SQLiteDatabase) {
         val nextHanzi: String
 
         if (isPinyinOnly || (!hasHanzi && hanzi.isEmpty() && pinyinRaw.isNotEmpty())) {
-            // Pinyin-only word: keep hanzi empty, require pinyin.
-            if (pinyinRaw.isEmpty()) return EditWordResult.Invalid("Enter the pinyin.")
+            if (pinyinRaw.isEmpty()) return Result.failure(IllegalArgumentException("Enter the pinyin."))
             val canon = Pinyin.canon(pinyinRaw)
-            if (canon.isBlank()) return EditWordResult.Invalid("Enter valid pinyin.")
+            if (canon.isBlank()) return Result.failure(IllegalArgumentException("Enter valid pinyin."))
             nextHanzi = ""
             forms = PinyinForms(
                 display = canon,
@@ -45,8 +52,8 @@ class WordEditor(private val db: SQLiteDatabase) {
                 num = canon,
             )
         } else {
-            if (!hasHanzi) return EditWordResult.Invalid("Enter the hanzi (Chinese characters).")
-            if (pinyinRaw.isEmpty()) return EditWordResult.Invalid("Enter the pinyin.")
+            if (!hasHanzi) return Result.failure(IllegalArgumentException("Enter the hanzi (Chinese characters)."))
+            if (pinyinRaw.isEmpty()) return Result.failure(IllegalArgumentException("Enter the pinyin."))
             val parsedTokens = Pinyin.parseLoose(pinyinRaw).flatMap { tok ->
                 val t = Pinyin.normalizeSyllable(tok)
                 val hasTone = t.any { it.isDigit() } || t.any { Pinyin.markedTone(it) != null }
@@ -54,8 +61,7 @@ class WordEditor(private val db: SQLiteDatabase) {
                 else Syllables.segment(t.replace(Regex("[0-5]"), "")) ?: listOf(t)
             }
             var canon = Pinyin.canon(parsedTokens.joinToString(" "))
-            if (canon.isBlank()) return EditWordResult.Invalid("Enter valid pinyin.")
-            // If user gave toneless pinyin, prefer an existing word's reading.
+            if (canon.isBlank()) return Result.failure(IllegalArgumentException("Enter valid pinyin."))
             if (canon.none { it.isDigit() }) {
                 val existing = findByToneless(hanzi, canon)
                 canon = existing ?: canon.split(" ").filter { it.isNotBlank() }.joinToString(" ") { "${it}5" }
@@ -69,20 +75,32 @@ class WordEditor(private val db: SQLiteDatabase) {
         }
 
         val targetId = findWord(nextHanzi, forms.num)
+        val mergeTargetId = if (targetId != null && targetId != wordId) targetId else null
+        return Result.success(EditPlan(wordId, nextHanzi, forms, gloss, mergeTargetId))
+    }
+
+    fun apply(plan: EditPlan): EditWordResult {
         db.beginTransaction()
         try {
-            val result = if (targetId == null || targetId == wordId) {
-                updateWord(wordId, nextHanzi, forms, gloss)
-                EditWordResult.Saved(wordId)
+            val result = if (plan.mergeTargetId == null) {
+                updateWord(plan.wordId, plan.hanzi, plan.forms, plan.gloss)
+                EditWordResult.Saved(plan.wordId)
             } else {
-                mergeWords(sourceId = wordId, targetId = targetId, gloss = gloss)
-                EditWordResult.Saved(targetId, merged = true)
+                mergeWords(sourceId = plan.wordId, targetId = plan.mergeTargetId, gloss = plan.gloss)
+                EditWordResult.Saved(plan.mergeTargetId, merged = true)
             }
             db.setTransactionSuccessful()
             return result
         } finally {
             db.endTransaction()
         }
+    }
+
+    fun edit(wordId: Long, hanziInput: String, pinyinInput: String, glossInput: String): EditWordResult {
+        val plan = plan(wordId, hanziInput, pinyinInput, glossInput).getOrElse {
+            return EditWordResult.Invalid(it.message ?: "Invalid edit.")
+        }
+        return apply(plan)
     }
 
     private data class WordRow(val id: Long, val hanzi: String)

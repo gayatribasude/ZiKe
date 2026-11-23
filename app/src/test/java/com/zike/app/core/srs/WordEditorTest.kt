@@ -107,6 +107,18 @@ class WordEditorTest {
         assertTrue(result is EditWordResult.Invalid)
     }
 
+    @Test
+    fun `plan reports merge target before applying`() {
+        val source = insertWord("后人", "hòurén", "houren", "hou4 ren2", "wrong")
+        val target = insertWord("华人", "huárén", "huaren", "hua2 ren2", "ethnic Chinese person")
+
+        val plan = editor.plan(source, "华人", "hua2ren2", "ethnic Chinese person").getOrThrow()
+
+        assertEquals(target, plan.mergeTargetId)
+        assertNotNull(vocab.find(source))
+        assertNotNull(vocab.find(target))
+    }
+
     private fun cardId(wordId: Long, skill: String): Long =
         db.rawQuery(
             "SELECT id FROM cards WHERE word_id = ? AND skill = ?",

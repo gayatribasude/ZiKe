@@ -55,6 +55,13 @@ data class DictionaryHit(
     val alreadyAdded: Boolean,
 )
 
+data class PendingWordMerge(
+    val sourceId: Long,
+    val targetId: Long,
+    val targetLabel: String,
+    val plan: WordEditor.EditPlan,
+)
+
 data class UiState(
     val ready: Boolean = false,
     val screen: Screen = Screen.HOME,
@@ -89,6 +96,7 @@ data class UiState(
     val backupIsError: Boolean = false,
     val pendingRestoreUri: Uri? = null,
     val restoreNeedsRestart: Boolean = false,
+    val pendingWordMerge: PendingWordMerge? = null,
 ) {
     val reviewDone: Boolean get() = screen == Screen.REVIEW && card == null
 }
@@ -292,29 +300,59 @@ class AppViewModel @JvmOverloads constructor(
     fun editWord(hanzi: String, pinyin: String, gloss: String) {
         val word = _state.value.word ?: return
         viewModelScope.launch(io) {
-            when (val result = WordEditor(db).edit(word.wordId, hanzi, pinyin, gloss)) {
-                is EditWordResult.Saved -> {
-                    val updated = vocabRepo.find(result.wordId)
-                    val q = _state.value.wordQuery
-                    val list = vocabRepo.list(q)
-                    val hits = dictionaryHits(q)
-                    refresh()
-                    _state.update {
-                        it.copy(
-                            word = updated,
-                            words = list,
-                            dictionaryHits = hits,
-                            error = null,
-                        )
-                    }
-                    if (result.merged) {
-                        _state.update {
-                            it.copy(error = "Saved and merged into the existing word with that reading.")
-                        }
-                    }
-                }
-                is EditWordResult.Invalid -> _state.update { it.copy(error = result.message) }
+            val editor = WordEditor(db)
+            val plan = editor.plan(word.wordId, hanzi, pinyin, gloss).getOrElse {
+                _state.update { s -> s.copy(error = it.message ?: "Invalid edit.") }
+                return@launch
             }
+            val mergeTarget = plan.mergeTargetId?.let { vocabRepo.find(it) }
+            if (mergeTarget != null) {
+                _state.update {
+                    it.copy(
+                        pendingWordMerge = PendingWordMerge(
+                            sourceId = plan.wordId,
+                            targetId = mergeTarget.wordId,
+                            targetLabel = "${mergeTarget.hanzi.ifBlank { mergeTarget.pinyin }} (${mergeTarget.pinyin})",
+                            plan = plan,
+                        )
+                    )
+                }
+                return@launch
+            }
+            applyWordEdit(editor, plan)
+        }
+    }
+
+    fun confirmWordMerge() {
+        val pending = _state.value.pendingWordMerge ?: return
+        _state.update { it.copy(pendingWordMerge = null) }
+        viewModelScope.launch(io) {
+            applyWordEdit(WordEditor(db), pending.plan)
+        }
+    }
+
+    fun dismissWordMerge() {
+        _state.update { it.copy(pendingWordMerge = null) }
+    }
+
+    private fun applyWordEdit(editor: WordEditor, plan: WordEditor.EditPlan) {
+        when (val result = editor.apply(plan)) {
+            is EditWordResult.Saved -> {
+                val updated = vocabRepo.find(result.wordId)
+                val q = _state.value.wordQuery
+                val list = vocabRepo.list(q)
+                val hits = dictionaryHits(q)
+                refresh()
+                _state.update {
+                    it.copy(
+                        word = updated,
+                        words = list,
+                        dictionaryHits = hits,
+                        error = if (result.merged) "Saved and merged into the existing word with that reading." else null,
+                    )
+                }
+            }
+            is EditWordResult.Invalid -> _state.update { it.copy(error = result.message) }
         }
     }
 

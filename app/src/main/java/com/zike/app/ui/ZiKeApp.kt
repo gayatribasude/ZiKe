@@ -116,6 +116,27 @@ fun ZiKeApp(state: UiState, vm: AppViewModel) {
         }
     }
 
+    state.pendingWordMerge?.let { merge ->
+        AlertDialog(
+            onDismissRequest = vm::dismissWordMerge,
+            confirmButton = {
+                TextButton(onClick = vm::confirmWordMerge) { Text("Merge") }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::dismissWordMerge) { Text("Cancel") }
+            },
+            title = { Text("Merge words?") },
+            text = {
+                Text(
+                    "A word with this reading already exists: ${merge.targetLabel}. " +
+                        "Merging will move this word's cards, review history, and occurrences into the existing word. " +
+                        "This cannot be undone automatically."
+                )
+            },
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+
     state.error?.let { message ->
         AlertDialog(
             onDismissRequest = vm::dismissError,
