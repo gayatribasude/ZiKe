@@ -45,14 +45,7 @@ fun PasteScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Paste notes", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text("Back") }
-        }
+        ScreenHeader(title = "Paste notes", onBack = onBack)
         Text(
             "Markdown tables, tab-separated rows, hanzi lines, or `pinyin - meaning` " +
                 "(juede - to think). Pinyin is optional when hanzi is present.",

@@ -53,14 +53,7 @@ fun WordDetailScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Word", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text("Back") }
-        }
+        ScreenHeader(title = "Word", onBack = onBack)
 
         val word = state.word
         if (word == null) {

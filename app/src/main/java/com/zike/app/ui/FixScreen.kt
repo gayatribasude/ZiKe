@@ -51,14 +51,7 @@ fun FixScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Needs review", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text("Back") }
-        }
+        ScreenHeader(title = "Needs review", onBack = onBack)
         Text(
             "These rows were not imported. Fix a typo or tap a dictionary reading, then Add. " +
                 "Leave pinyin blank to use the dictionary's own reading.",

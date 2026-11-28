@@ -60,16 +60,11 @@ fun SettingsScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Backup & settings", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            if (!needsRestart) {
-                TextButton(onClick = onBack, enabled = !busy) { Text("Back") }
-            }
-        }
+        ScreenHeader(
+            title = "Backup & settings",
+            onBack = if (needsRestart) null else onBack,
+            backEnabled = !busy,
+        )
 
         Card(Modifier.fillMaxWidth()) {
             Column(
