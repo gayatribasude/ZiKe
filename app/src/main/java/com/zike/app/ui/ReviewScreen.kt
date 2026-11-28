@@ -8,14 +8,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,176 +60,201 @@ fun ReviewScreen(
             title = "Review",
             onBack = onBack,
             trailing = {
-                Text(
-                    if (state.reviewed > 0) "reviewed ${state.reviewed}" else "",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (state.reviewed > 0) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Text(
+                            "${state.reviewed} reviewed",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
             },
         )
 
         val card = state.card
         if (card == null) {
-            Spacer(Modifier.height(60.dp))
-            Text("Nothing due right now.", fontSize = 20.sp, fontWeight = FontWeight.Medium)
-            Text(
-                if (state.reviewed > 0) "Reviewed ${state.reviewed} card(s)." else "Import a lecture to create cards.",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(20.dp))
-            Button(onClick = onBack) { Text("Home") }
+            Spacer(Modifier.height(48.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("All caught up", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (state.reviewed > 0) "You reviewed ${state.reviewed} card(s) this session."
+                        else "Nothing is due right now. Import notes or practice from Words.",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Button(onClick = onBack) { Text("Back to Home") }
+                }
+            }
             return@Column
         }
 
-        // A listening card hides its answer text until reveal; showing the hanzi
-        // would turn "did you understand the audio" into a reading question.
         val listening = card.skill == "listen"
         val producing = card.skill == "produce"
 
-        // A produce card starts from the English gloss. Neither the hanzi nor
-        // the pinyin may appear before the answer is checked.
-        if (producing && !state.revealed) {
-            var answer by rememberSaveable(card.cardId) { mutableStateOf("") }
-
-            Spacer(Modifier.height(24.dp))
-            Text(
-                "produce",
-                fontSize = 11.sp,
-                letterSpacing = 2.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                card.gloss ?: "no gloss",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Type the pinyin. Tones are optional.",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(18.dp))
-
-            OutlinedTextField(
-                value = answer,
-                onValueChange = { answer = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Pinyin") },
-                placeholder = { Text("xuesheng") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Ascii,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = { if (answer.isNotBlank()) onCheckProduce(answer) },
-                ),
-            )
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = { onCheckProduce(answer) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = answer.isNotBlank(),
+        Spacer(Modifier.height(16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Check")
-            }
-            TextButton(onClick = onReveal) { Text("Show answer") }
-            return@Column
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Text(card.skill, fontSize = 11.sp, letterSpacing = 2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(10.dp))
-
-        if (listening && !state.revealed) {
-            Text("?", fontSize = 56.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(14.dp))
-            Button(onClick = onSpeak, modifier = Modifier.fillMaxWidth()) {
-                Text("Play audio")
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (state.audioAvailable) {
-                    "Listen, then show the answer."
-                } else {
-                    "No Chinese voice on this device — install one in Android's text-to-speech settings."
-                },
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            if (card.hanzi.isNotBlank()) {
-                Text(card.hanzi, fontSize = 56.sp, fontWeight = FontWeight.Medium)
-                TextButton(onClick = onSpeak) {
-                    Text(if (listening) "Play again" else "Play audio")
-                }
-            } else {
-                // Pinyin-only notes have nothing to show or speak; the answer
-                // below is the reading itself.
-                Text(
-                    "pinyin only",
-                    fontSize = 11.sp,
-                    letterSpacing = 2.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-
-        if (!state.revealed) {
-            Button(onClick = onReveal, modifier = Modifier.fillMaxWidth()) {
-                Text("Show answer")
-            }
-        } else {
-            if (producing) {
-                state.produceVerdict?.let { verdict ->
+                ReviewSkillChip(skill = card.skill)
+                if (card.skill != "produce" || state.revealed) {
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        verdict.message(),
-                        fontSize = 15.sp,
+                        skillHint(card.skill),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                if (producing && !state.revealed) {
+                    var answer by rememberSaveable(card.cardId) { mutableStateOf("") }
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        card.gloss ?: "no gloss",
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (verdict == ProduceVerdict.CORRECT) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(10.dp))
-                }
-            }
-
-            Text(card.pinyin, fontSize = 22.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                card.gloss ?: "no gloss",
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(28.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Rating.entries.forEach { rating ->
+                    Text(
+                        "Type the pinyin. Tones are optional.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    OutlinedTextField(
+                        value = answer,
+                        onValueChange = { answer = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Pinyin") },
+                        placeholder = { Text("xuesheng") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = { if (answer.isNotBlank()) onCheckProduce(answer) },
+                        ),
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Button(
-                        onClick = { onRate(rating) },
-                        modifier = Modifier.weight(1f),
-                    ) { Text(rating.label(), fontSize = 12.sp) }
-                }
-            }
+                        onClick = { onCheckProduce(answer) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = answer.isNotBlank(),
+                    ) { Text("Check") }
+                    TextButton(onClick = onReveal) { Text("Show answer") }
+                } else {
+                    Spacer(Modifier.height(20.dp))
+                    if (listening && !state.revealed) {
+                        Text("?", fontSize = 64.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = onSpeak, modifier = Modifier.fillMaxWidth()) { Text("Play audio") }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (state.audioAvailable) "Listen, then show the answer."
+                            else "No Chinese voice on this device — install one in Android's text-to-speech settings.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    } else {
+                        if (card.hanzi.isNotBlank()) {
+                            Text(card.hanzi, fontSize = 60.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                            TextButton(onClick = onSpeak) { Text(if (listening) "Play again" else "Play audio") }
+                        } else {
+                            Text(
+                                "Pinyin only",
+                                fontSize = 12.sp,
+                                letterSpacing = 1.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
 
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onRetire, modifier = Modifier.fillMaxWidth()) {
-                Text("Retire this card")
+                    Spacer(Modifier.height(20.dp))
+
+                    if (!state.revealed) {
+                        Button(onClick = onReveal, modifier = Modifier.fillMaxWidth()) { Text("Show answer") }
+                    } else {
+                        if (producing) {
+                            state.produceVerdict?.let { verdict ->
+                                Text(
+                                    verdict.message(),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (verdict == ProduceVerdict.CORRECT) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(Modifier.height(12.dp))
+                            }
+                        }
+
+                        Text(card.pinyin, fontSize = 24.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            card.gloss ?: "no gloss",
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(24.dp))
+
+                        Text(
+                            "How well did you recall it?",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Rating.entries.forEach { rating ->
+                                val isAgain = rating == Rating.AGAIN
+                                Button(
+                                    onClick = { onRate(rating) },
+                                    modifier = Modifier.weight(1f),
+                                    colors = if (isAgain) ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    ) else ButtonDefaults.buttonColors(),
+                                ) { Text(rating.label(), fontSize = 12.sp) }
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(onClick = onRetire, modifier = Modifier.fillMaxWidth()) {
+                            Text("Retire this card")
+                        }
+                    }
+                }
             }
         }
     }
@@ -242,4 +272,31 @@ fun Rating.label(): String = when (this) {
     Rating.HARD -> "Hard"
     Rating.GOOD -> "Good"
     Rating.EASY -> "Easy"
+}
+
+@Composable
+private fun ReviewSkillChip(skill: String) {
+    val (label, container, content) = when (skill) {
+        "listen" -> Triple("LISTEN", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        "produce" -> Triple("TYPE PINYIN", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+        "read" -> Triple("READ", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        else -> Triple(skill.uppercase(), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Surface(shape = MaterialTheme.shapes.small, color = container) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.sp,
+            color = content,
+        )
+    }
+}
+
+private fun skillHint(skill: String): String = when (skill) {
+    "read" -> "See the word, recall its reading and meaning."
+    "listen" -> "Hear the audio, recall the word."
+    "produce" -> "See the English meaning, then type the pinyin reading."
+    else -> skill.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 }

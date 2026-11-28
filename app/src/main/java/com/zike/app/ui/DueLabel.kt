@@ -23,8 +23,12 @@ fun dueLabel(dueAt: Instant?, now: Instant): String = when {
 }
 
 fun skillName(skill: String): String = when (skill) {
-    "handwrite" -> "write"
-    else -> skill
+    "read" -> "Read"
+    "listen" -> "Listen"
+    "produce" -> "Type pinyin"
+    "handwrite" -> "Write"
+    "speak" -> "Speak"
+    else -> skill.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 }
 
 fun phaseName(phase: Phase): String = phase.name.lowercase()
