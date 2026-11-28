@@ -51,14 +51,17 @@ fun ReviewScreen(
             .padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack) { Text("Back") }
-            Text(
-                if (state.reviewed > 0) "reviewed ${state.reviewed}" else "review",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        ScreenHeader(
+            title = "Review",
+            onBack = onBack,
+            trailing = {
+                Text(
+                    if (state.reviewed > 0) "reviewed ${state.reviewed}" else "",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
 
         val card = state.card
         if (card == null) {

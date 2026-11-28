@@ -36,10 +36,7 @@ fun RetiredScreen(
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Retired", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onBack) { Text("Back") }
-        }
+        ScreenHeader(title = "Retired", onBack = onBack)
 
         if (state.retired.isEmpty()) {
             Text(
