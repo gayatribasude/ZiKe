@@ -9,3 +9,7 @@ This app allows you to paste your lecture notes and create the vocabulary for yo
 By the way UI might not look good, I am visually ill, I find weird/non conventional things pretty, therefore give me your suggestion on how I can provide the UI. Actually not just UI, you can suggest anything. 
 
 > **Note:** Currently DB is local, will integrate with cloud if I feel like.
+
+## Download
+
+- [Download pre-AI debug APK](apk/zike-pre-ai-debug.apk)
